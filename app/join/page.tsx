@@ -10,6 +10,7 @@ import { LogoMark } from "@/components/Logo";
 import { getLang, party, setLang as saveLang } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
+import { sound } from "@/lib/audio";
 
 type Dict = (typeof T)[Lang];
 
@@ -49,6 +50,7 @@ function Join() {
 
   async function join(e?: React.FormEvent) {
     e?.preventDefault();
+    sound.unlock();
     setBusy(true);
     setErr(null);
     try {
@@ -259,6 +261,10 @@ function AnswerBox({
 function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>["state"]>["round"] & object }) {
   const [done, setDone] = useState(false);
   const me = r.me;
+  useEffect(() => {
+    sound?.outcome(me?.outcome ?? "empty", me?.tier);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const dup = me?.outcome === "duplicate";
   const tier = me?.outcome === "scored" ? me.tier ?? null : dup ? me?.tier ?? null : null;
   return (
