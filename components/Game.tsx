@@ -9,6 +9,8 @@ import { Journey } from "@/components/Journey";
 import { LogoMark } from "@/components/Logo";
 import { api, getLang, type OpenedPrompt, type PlayState, type SubmitResult } from "@/lib/client";
 import { T, TIER_POINTS, type Lang } from "@/lib/i18n";
+import { sound } from "@/lib/audio";
+import { SoundToggle } from "@/components/SoundToggle";
 
 type Dict = (typeof T)[Lang];
 type Mode = "daily" | "random";
@@ -77,7 +79,16 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (phase.kind === "answered") sound?.music("reveal");
+    if (phase.kind === "done") sound?.music("lobby");
+    if (phase.kind === "ready" && phase.state.next_idx && phase.state.next_idx > 0) sound?.music("round");
+  }, [phase.kind]);
+  useEffect(() => () => sound?.music("off"), []);
+
   async function open(state: PlayState) {
+    sound.unlock();
+    sound.music("round");
     try {
       const prompt = await api.openPrompt(state.play_id, state.next_idx!);
       setPhase({ kind: "playing", state, prompt, deadline: Date.now() + prompt.seconds_left * 1000 });
@@ -90,6 +101,8 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
   async function submit(state: PlayState, prompt: OpenedPrompt, text: string) {
     try {
       const result = await api.submit(state.play_id, prompt.idx, text);
+      sound?.outcome(result.outcome, result.tier);
+      if ((result.tier ?? 0) >= 3 && result.outcome === "scored") setTimeout(() => sound?.whoosh(), 450);
       setPhase({ kind: "answered", state: result.state, result, prompt });
     } catch (e) {
       if ((e as Error).message.includes("already_answered")) return load();
@@ -115,7 +128,10 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
           <LogoMark size={34} />
           <span className="muted small">← {t.home}</span>
         </Link>
-        <span className="small" style={{ fontWeight: 800 }}>{title}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span className="small" style={{ fontWeight: 800 }}>{title}</span>
+          <SoundToggle size={36} />
+        </span>
       </div>
 
       {state && (
@@ -201,7 +217,14 @@ function PromptCard({ t, prompt, deadline, onSubmit }: { t: Dict; prompt: Opened
     const id = setInterval(() => {
       if (Date.now() >= deadline) send(textRef.current);
     }, 200);
-    return () => clearInterval(id);
+    const tick = setInterval(() => {
+      const left = Math.ceil((deadline - Date.now()) / 1000);
+      if (left > 0 && left <= 5 && !sent.current) sound?.tick(left <= 2);
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      clearInterval(tick);
+    };
   }, [deadline, send]);
 
   return (

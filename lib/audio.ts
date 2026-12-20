@@ -1,0 +1,273 @@
+"use client";
+
+/**
+ * All sound is synthesised with the Web Audio API: an original road-trip loop
+ * and short effects. No files, no licensing. Browsers only allow audio after a
+ * user gesture, so call `sound.unlock()` from a click handler first.
+ */
+
+type Mode = "off" | "lobby" | "round" | "reveal";
+
+const BPM = 104;
+const BEAT = 60 / BPM;
+const STEP = BEAT / 4; // 16th notes
+
+// I - V - vi - IV in D major, one bar each
+const CHORDS = [
+  [62, 66, 69], // D
+  [57, 61, 64], // A
+  [59, 62, 66], // Bm
+  [55, 59, 62], // G
+];
+const BASS = [38, 33, 35, 31];
+const MELODY: (number | null)[] = [
+  74, null, 76, null, 78, null, 76, 74, null, null, 71, null, 73, null, 74, null,
+  76, null, 73, null, 69, null, 71, 73, null, null, 76, null, 78, null, 76, null,
+];
+
+const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+
+class Sound {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private noise: AudioBuffer | null = null;
+  private mode: Mode = "off";
+  private step = 0;
+  private nextTime = 0;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  muted = false;
+
+  constructor() {
+    try {
+      this.muted = localStorage.getItem("dc.muted") === "1";
+    } catch {
+      /* ignore */
+    }
+  }
+
+  unlock() {
+    if (typeof window === "undefined") return;
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      this.ctx = new Ctx();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.8;
+      this.master.connect(this.ctx.destination);
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = 0.32;
+      this.musicBus.connect(this.master);
+      this.sfxBus = this.ctx.createGain();
+      this.sfxBus.gain.value = 0.7;
+      this.sfxBus.connect(this.master);
+      const len = this.ctx.sampleRate;
+      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m;
+    try {
+      localStorage.setItem("dc.muted", m ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
+  }
+
+  /** lobby: chill groove · round: full band, faster hats · reveal: bass and drums only · off: silence */
+  music(mode: Mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (mode === "off") {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
+      return;
+    }
+    if (!this.ctx) return;
+    if (!this.timer) {
+      this.nextTime = this.ctx.currentTime + 0.05;
+      this.timer = setInterval(() => this.schedule(), 50);
+    }
+  }
+
+  private schedule() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    while (this.nextTime < ctx.currentTime + 0.15) {
+      this.playStep(this.step, this.nextTime);
+      this.step = (this.step + 1) % 128;
+      this.nextTime += STEP;
+    }
+  }
+
+  private playStep(step: number, t: number) {
+    const bar = Math.floor(step / 16) % 4;
+    const s = step % 16;
+    const m = this.mode;
+    // drums
+    if (s === 0 || s === 8 || (m === "round" && s === 10)) this.kick(t);
+    if (s === 4 || s === 12) this.snare(t, m === "lobby" ? 0.12 : 0.2);
+    if (m === "round" ? true : s % 2 === 0) this.hat(t, s % 4 === 2 ? 0.07 : 0.035);
+    // bass
+    if (s === 0 || s === 6 || s === 10) this.tone(hz(BASS[bar]), t, STEP * 3, "triangle", 0.35, this.musicBus);
+    if (m === "reveal") return;
+    // offbeat chord stabs
+    if (s === 2 || s === 6 || s === 10 || s === 14) {
+      for (const n of CHORDS[bar]) this.tone(hz(n), t, STEP * 1.2, "sawtooth", 0.045, this.musicBus, 1800);
+    }
+    // melody on the second half of the loop, in rounds only
+    if (m === "round" && Math.floor(step / 64) === 1) {
+      const n = MELODY[step % 32];
+      if (n) this.tone(hz(n), t, STEP * 1.6, "square", 0.05, this.musicBus, 2600);
+    }
+  }
+
+  private tone(freq: number, t: number, dur: number, type: OscillatorType, vol: number, bus: GainNode | null, cutoff?: number) {
+    const ctx = this.ctx;
+    if (!ctx || !bus) return;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let node: AudioNode = o;
+    if (cutoff) {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = cutoff;
+      o.connect(f);
+      node = f;
+    }
+    node.connect(g);
+    g.connect(bus);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  private noiseHit(t: number, dur: number, vol: number, type: BiquadFilterType, freq: number, bus: GainNode | null) {
+    const ctx = this.ctx;
+    if (!ctx || !this.noise || !bus) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(bus);
+    src.start(t);
+    src.stop(t + dur + 0.02);
+  }
+
+  private kick(t: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicBus) return;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.7, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g);
+    g.connect(this.musicBus);
+    o.start(t);
+    o.stop(t + 0.22);
+  }
+
+  private snare(t: number, vol: number) {
+    this.noiseHit(t, 0.14, vol * 2, "bandpass", 1800, this.musicBus);
+  }
+
+  private hat(t: number, vol: number) {
+    this.noiseHit(t, 0.04, vol * 2, "highpass", 7000, this.musicBus);
+  }
+
+  // ---------- effects ----------
+
+  private now() {
+    return this.ctx ? this.ctx.currentTime + 0.01 : 0;
+  }
+
+  /** Countdown tick for the last seconds. */
+  tick(urgent = false) {
+    this.tone(urgent ? 1320 : 990, this.now(), 0.05, "square", 0.12, this.sfxBus);
+  }
+
+  /** A correct answer: bright two-note chime, higher for rarer tiers. */
+  score(tier: number) {
+    const t = this.now();
+    const base = 72 + tier * 2;
+    this.tone(hz(base), t, 0.12, "triangle", 0.3, this.sfxBus);
+    this.tone(hz(base + 7), t + 0.08, 0.2, "triangle", 0.3, this.sfxBus);
+  }
+
+  /** Shortcut: a quick rising whoosh. */
+  whoosh() {
+    const ctx = this.ctx;
+    if (!ctx || !this.noise || !this.sfxBus) return;
+    const t = this.now();
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(400, t);
+    f.frequency.exponentialRampToValueAtTime(4000, t + 0.45);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.sfxBus);
+    src.start(t);
+    src.stop(t + 0.6);
+  }
+
+  /** Deep cut: rising arpeggio, then a big chord with a crash. */
+  deepCut() {
+    const t = this.now();
+    [62, 66, 69, 74, 78, 81].forEach((n, i) => this.tone(hz(n), t + i * 0.06, 0.22, "square", 0.12, this.sfxBus, 4000));
+    const hit = t + 0.42;
+    for (const n of [62, 69, 74, 78, 86]) this.tone(hz(n), hit, 1.4, "sawtooth", 0.08, this.sfxBus, 3000);
+    this.tone(hz(38), hit, 1.2, "triangle", 0.5, this.sfxBus);
+    this.noiseHit(hit, 1.2, 0.35, "highpass", 3000, this.sfxBus);
+  }
+
+  /** Traffic jam: two car horns. */
+  honk() {
+    const t = this.now();
+    this.tone(415, t, 0.18, "sawtooth", 0.12, this.sfxBus, 1500);
+    this.tone(349, t, 0.18, "sawtooth", 0.12, this.sfxBus, 1500);
+    this.tone(415, t + 0.25, 0.3, "sawtooth", 0.12, this.sfxBus, 1500);
+    this.tone(349, t + 0.25, 0.3, "sawtooth", 0.12, this.sfxBus, 1500);
+  }
+
+  /** Dead end, late or empty: a low thud. */
+  miss() {
+    const t = this.now();
+    this.tone(196, t, 0.18, "triangle", 0.3, this.sfxBus);
+    this.tone(147, t + 0.12, 0.3, "triangle", 0.3, this.sfxBus);
+  }
+
+  /** Whatever happened to an answer, play the matching effect. */
+  outcome(outcome: string, tier?: number | null) {
+    if (outcome === "scored" && tier === 5) return this.deepCut();
+    if (outcome === "scored") return this.score(tier ?? 1);
+    if (outcome === "duplicate") return this.honk();
+    return this.miss();
+  }
+}
+
+export const sound = typeof window !== "undefined" ? new Sound() : (null as unknown as Sound);
