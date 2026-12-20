@@ -56,35 +56,39 @@ export function RouteSign({ outcome, tier, size = 56, animate = true }: { outcom
       }
     }
     switch (outcome) {
-      case "duplicate": // traffic jam: warning triangle, two cars
+      case "duplicate": // same path: two sets of paw prints on one trail
         return (
           <g>
-            <path d="M32 6l28 50H4z" fill="#f5b400" stroke="#1d2b3a" strokeWidth="3" strokeLinejoin="round" />
-            <rect x="15" y="36" width="15" height="9" rx="3" fill="#1d2b3a" />
-            <rect x="33" y="36" width="15" height="9" rx="3" fill="#1d2b3a" />
-            <circle cx="19" cy="46" r="2.5" fill="#1d2b3a" /><circle cx="44" cy="46" r="2.5" fill="#1d2b3a" />
+            <path d="M32 6l28 50H4z" fill="#f3c04a" stroke="#2b2118" strokeWidth="3" strokeLinejoin="round" />
+            {[[22, 44], [40, 44]].map(([x, y], i) => (
+              <g key={i} fill="#2b2118">
+                <ellipse cx={x} cy={y} rx="4.2" ry="3.4" />
+                <circle cx={x - 4} cy={y - 5} r="1.7" /><circle cx={x} cy={y - 6.5} r="1.7" /><circle cx={x + 4} cy={y - 5} r="1.7" />
+              </g>
+            ))}
           </g>
         );
-      case "late": // missed the train: clock
+      case "late": // nightfall: moon and stars
         return (
           <g>
-            <circle cx="32" cy="32" r="27" fill="#fff" stroke="#1d2b3a" strokeWidth="4" />
-            <path d="M32 16v16l10 7" stroke="var(--bad)" strokeWidth="5" fill="none" strokeLinecap="round" />
+            <circle cx="32" cy="32" r="27" fill="#2a3352" stroke="#2b2118" strokeWidth="3" />
+            <path d="M38 16a14 14 0 1 0 8 22a11 11 0 1 1 -8 -22z" fill="#f6dd8a" />
+            <circle cx="20" cy="20" r="1.8" fill="#fff" /><circle cx="18" cy="40" r="1.4" fill="#fff" /><circle cx="46" cy="47" r="1.6" fill="#fff" />
           </g>
         );
-      case "empty": // stalled: pause in a grey square
+      case "empty": // fell asleep: Zzz
         return (
           <g>
-            <rect x="6" y="6" width="52" height="52" rx="10" fill="var(--t1)" />
-            <rect x="22" y="20" width="7" height="24" rx="2" fill="#fff" />
-            <rect x="35" y="20" width="7" height="24" rx="2" fill="#fff" />
+            <rect x="6" y="6" width="52" height="52" rx="12" fill="var(--t1)" />
+            <path d="M18 24h10l-10 12h10M32 18h8l-8 9h8M42 34h7l-7 8h7" stroke="#fff" strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </g>
         );
-      default: // dead end: T sign
+      default: // lost in the woods: tangled trees and a question mark
         return (
           <g>
-            <rect x="6" y="6" width="52" height="52" rx="8" fill="var(--bad)" />
-            <path d="M32 50V22M18 20h28" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
+            <rect x="6" y="6" width="52" height="52" rx="10" fill="var(--forest)" />
+            <path d="M16 46l7-14h-4l6-12 6 12h-4l7 14z" fill="#6c9a4a" />
+            <path d="M38 22c0-5 10-5 10 0c0 4-5 4-5 8M43 36v1" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" />
           </g>
         );
     }
@@ -135,6 +139,41 @@ const CAT_PATHS: Record<string, React.ReactNode> = {
     </>
   ),
 };
+
+CAT_PATHS.places = <path d="M3 20l6-10 4 6 3-4 5 8zM15 6a2 2 0 1 0 0.01 0" />;
+CAT_PATHS.nature = (
+  <>
+    <path d="M12 3l6 9h-3l4 6H5l4-6H6z" />
+    <path d="M12 18v3" />
+  </>
+);
+CAT_PATHS.food = (
+  <>
+    <path d="M12 7c-4-3-9 0-8 6 1 5 5 8 8 6 3 2 7-1 8-6 1-6-4-9-8-6z" />
+    <path d="M12 7c0-2 1-4 3-4" />
+  </>
+);
+CAT_PATHS.arts = (
+  <>
+    <path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-1-2 0-3 2-3h2a3.5 3.5 0 0 0 3.5-3.5C21 7 17 3 12 3z" />
+    <circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" />
+  </>
+);
+CAT_PATHS.myth = <path d="M13 2L4 14h7l-1 8 9-12h-7z" />;
+CAT_PATHS.science = (
+  <>
+    <circle cx="12" cy="12" r="1.5" />
+    <ellipse cx="12" cy="12" rx="9" ry="3.5" />
+    <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(60 12 12)" />
+    <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(120 12 12)" />
+  </>
+);
+CAT_PATHS.sport = (
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7l4 3-1.5 5h-5L8 10zM12 3v4M21 10l-5 0M3 10h5M7 20l2.5-5M17 20l-2.5-5" />
+  </>
+);
 
 export function CategoryIcon({ category, size = 20 }: { category: string; size?: number }) {
   return (

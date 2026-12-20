@@ -7,7 +7,10 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Confetti, CountUp, RarityMeter, TimerRing, WordReveal, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
 import { LogoMark } from "@/components/Logo";
-import { getLang, party, setLang as saveLang } from "@/lib/client";
+import { getLang, party, setLang as saveLang, type PlayerSummary } from "@/lib/client";
+import { Critter } from "@/components/Critters";
+import { PhoneFinale } from "@/components/Finale";
+import { castOf } from "@/components/RaceTrack";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
@@ -108,6 +111,14 @@ function Join() {
 function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; name: string; onLeave: () => void }) {
   const { state, deadline, apply, ping, error } = useRoom(code, true);
   const t = T[lang];
+  const [finalReady, setFinalReady] = useState(false);
+  const roomDone = state?.room.status === "finished";
+  // Show the last round's result for a while, then the finale (the TV does the same).
+  useEffect(() => {
+    if (!roomDone) return;
+    const id = setTimeout(() => setFinalReady(true), 16000);
+    return () => clearTimeout(id);
+  }, [roomDone]);
 
   useEffect(() => {
     ping(); // tell the TV someone joined
@@ -132,11 +143,13 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
   if (!state) return <p className="muted">{t.loading}</p>;
   const r = state.round;
   const me = state.players.find((p) => p.me);
-  const rank = state.players.findIndex((p) => p.me) + 1;
   const finished = state.room.status === "finished";
+  const cast = castOf(state.players.map((p) => p.nickname));
+  const mine = me ? cast.get(me.nickname) : undefined;
+  const avatar = mine ? <Critter kind={mine.critter} color={mine.color} size={110} /> : <LogoMark size={110} />;
 
   let view: string;
-  if (finished && r?.revealed) view = "final";
+  if (finished && (finalReady || !r?.revealed)) view = "final";
   else if (!r) view = "lobby";
   else if (!r.revealed && !r.me?.answered) view = `answer-${r.id}`;
   else if (!r.revealed) view = `locked-${r.id}`;
@@ -146,7 +159,10 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
     <>
       <div className="row">
         <span className="code-pill" style={{ fontSize: 16, letterSpacing: 3 }}>{state.room.code}</span>
-        <strong>{name} · <CountUp value={me?.score ?? 0} /></strong>
+        <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {mine && <Critter kind={mine.critter} color={mine.color} size={36} />}
+          {name} · <CountUp value={me?.score ?? 0} />
+        </strong>
       </div>
       <AnimatePresence mode="wait">
         <motion.div
@@ -156,7 +172,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
           exit={{ opacity: 0, y: -12 }}
           style={{ display: "flex", flexDirection: "column", gap: 16 }}
         >
-          {view === "lobby" && <Waiting t={t} />}
+          {view === "lobby" && <Waiting t={t} avatar={avatar} />}
           {view.startsWith("answer") && r && (
             <AnswerBox t={t} prompt={r.prompt} deadline={deadline} total={r.timer_s} onSubmit={submit} />
           )}
@@ -164,29 +180,36 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
             <div className="panel" style={{ alignItems: "center", textAlign: "center", padding: 28, gap: 18 }}>
               <TimerRing deadline={deadline} total={r.timer_s} size={72} />
               <p style={{ fontSize: 22, fontWeight: 700 }}>{t.lockedIn(r.me?.input || "—")}</p>
-              <Bob><LogoMark size={56} /></Bob>
+              <Bob>{mine ? <Critter kind={mine.critter} color={mine.color} size={80} /> : <LogoMark size={56} />}</Bob>
               <p className="muted">{t.lookAtTv}</p>
             </div>
           )}
           {view.startsWith("result") && r && <MyResult t={t} r={r} />}
-          {view === "final" && (
-            <div className="panel" style={{ alignItems: "center", textAlign: "center", padding: 28, position: "relative" }}>
-              {rank === 1 && <Confetti count={40} />}
-              <span className="points" style={{ fontSize: 64 }}>#{rank}</span>
-              <p>{t.youPlaced(rank, state.players.length)}</p>
-              <Link className="btn" href="/">{t.home}</Link>
-            </div>
-          )}
+          {view === "final" && me && <FinalView t={t} lang={lang} code={state.room.code} me={me.nickname} cast={cast} />}
         </motion.div>
       </AnimatePresence>
     </>
   );
 }
 
-function Waiting({ t }: { t: Dict }) {
+function FinalView({ t, lang, code, me, cast }: { t: Dict; lang: Lang; code: string; me: string; cast: ReturnType<typeof castOf> }) {
+  const [rows, setRows] = useState<PlayerSummary[] | null>(null);
+  useEffect(() => {
+    party.summary(code).then(setRows).catch(() => setRows([]));
+  }, [code]);
+  if (!rows) return <p className="muted">{t.loading}</p>;
+  return (
+    <>
+      <PhoneFinale t={t} lang={lang} rows={rows} me={me} cast={cast} />
+      <Link className="btn" href="/">{t.home}</Link>
+    </>
+  );
+}
+
+function Waiting({ t, avatar }: { t: Dict; avatar: React.ReactNode }) {
   return (
     <div className="panel" style={{ alignItems: "center", textAlign: "center", padding: 36, gap: 18 }}>
-      <Bob><LogoMark size={110} /></Bob>
+      <Bob>{avatar}</Bob>
       <p style={{ fontSize: 22, fontWeight: 700 }}>{t.lookAtTv}</p>
       <p className="muted">{t.waitingPlayers}</p>
     </div>

@@ -45,7 +45,14 @@ insert into pg_temp.t_match values
   ('capital-europe', 'pt', 'Lisboa', 'PRT'), ('capital-europe', 'it', 'Lisbona', 'PRT'),
   ('capital-europe', 'en', 'Roma', 'ITA'), ('capital-any', 'en', 'La Paz', 'BOL'),
   ('olympic-sport-2028', 'en', 'Swimming', 'aquatics'), ('olympic-sport-2028', 'pt', 'Futebol', 'football'),
-  ('language', 'it', 'Portoghese', 'pt'), ('greek-letter', 'en', 'Lamda', 'lambda');
+  ('language', 'it', 'Portoghese', 'pt'), ('greek-letter', 'en', 'Lamda', 'lambda'),
+  -- big hand-written lists
+  ('animal-forest', 'pt', 'Ouriço', 'hedgehog'), ('animal-forest', 'it', 'scoiattolo', 'squirrel'), ('animal-forest', 'en', 'Shark', null),
+  ('pasta', 'pt', 'esparguete', 'spaghetti'), ('pasta', 'en', 'strozzapreti', 'strozzapreti'),
+  ('dinosaur', 'en', 'T-Rex', 'tyrannosaurus'), ('car-italy', 'it', 'Lamborgini', 'lamborghini'), ('car-italy', 'en', 'BMW', null),
+  ('river-europe', 'pt', 'Tejo', 'tagus'), ('god-norse', 'en', 'Odin', 'odin'), ('cheese', 'pt', 'Queijo da Serra', 'serra-da-estrela'),
+  ('capital-sub-south-america', 'en', 'Lima', 'PER'), ('capital-sub-south-america', 'en', 'Paris', null),
+  ('borders-ita', 'pt', 'Suíça', 'CHE'), ('element-alkali', 'en', 'Sodium', 'Na'), ('landlocked-europe', 'it', 'Austria', 'AUT');
 
 do $$
 declare
@@ -74,7 +81,8 @@ begin
   end loop;
 
   -- 3. Content integrity
-  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 40, 'at least 40 live prompts');
+  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 150, 'at least 150 live prompts');
+  perform pg_temp.check((select count(distinct category) from public.prompts where status = 'live') >= 8, 'at least 8 categories');
   perform pg_temp.check(not exists (
     select 1 from public.prompts p cross join public.languages l
     where not exists (select 1 from public.prompt_texts t where t.prompt_id = p.id and t.lang = l.code)),
@@ -137,7 +145,25 @@ begin
   play2 := (st->>'play_id')::uuid;
   perform pg_temp.check(st->>'kind' = 'random' and (st->>'total')::int = 7, 'random trip has 7 prompts');
   perform pg_temp.check((public.dc_start_random(p, 'it')->>'play_id')::uuid <> play2, 'each random trip is new');
-  perform pg_temp.check((public.dc_start_random(p, 'en', 'planets')->>'total')::int = 1, 'category filter limits prompts');
+  st := public.dc_start_random(p, 'en', 'sport');
+  perform pg_temp.check(not exists (
+    select 1 from public.play_prompts pp join public.prompts x on x.id = pp.prompt_id
+    where pp.play_id = (st->>'play_id')::uuid and x.category <> 'sport'), 'category filter limits prompts');
+  -- a fresh player gets no repeats across three trips, and no more than two per category
+  for i in 1..3 loop
+    perform public.dc_start_random('00000000-0000-4000-8000-00000000dddd', 'en');
+  end loop;
+  perform pg_temp.check((
+    select count(*) = count(distinct pp.prompt_id) and count(*) = 21
+    from public.play_prompts pp join public.daily_plays d on d.id = pp.play_id
+    where d.player_id = '00000000-0000-4000-8000-00000000dddd'), 'random trips avoid repeats');
+  perform pg_temp.check(not exists (
+    select 1 from public.play_prompts pp join public.daily_plays d on d.id = pp.play_id join public.prompts x on x.id = pp.prompt_id
+    where d.player_id = '00000000-0000-4000-8000-00000000dddd'
+    group by pp.play_id, x.category having count(*) > 2), 'random trips mix categories');
+  perform pg_temp.check(not exists (
+    select 1 from unnest(public.dc_ensure_daily(current_date + 400)) as u(dp_id) join public.prompts x on x.id = u.dp_id
+    group by x.category having count(*) > 2), 'daily set mixes categories');
   perform pg_temp.check((public.dc_get_play(play2, p)->>'play_id')::uuid = play2, 'get_play resumes');
 
   -- 6. Party mode
@@ -175,11 +201,26 @@ begin
     'same answer twice is a duplicate');
   perform pg_temp.check((select sum((e->>'points')::int) from jsonb_array_elements(st->'round'->'reveal') e) = 0,
     'duplicates and misses score 0');
+  begin
+    perform public.dc_room_summary(v_code);
+    perform pg_temp.check(false, 'summary before the end should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'not_finished', 'summary hidden until the game ends');
+  end;
+  perform pg_temp.check((select x.category from public.room_rounds rr join public.rooms r3 on r3.id = rr.room_id join public.prompts x on x.id = rr.prompt_id
+                         where r3.code = v_code order by r3.created_at desc, rr.n desc limit 1) is not null, 'round has a category');
   st := public.dc_room_start_round(v_code, secret);
+  perform pg_temp.check((select count(distinct x.category) from public.room_rounds rr join public.rooms r3 on r3.id = rr.room_id join public.prompts x on x.id = rr.prompt_id
+                         where r3.id = (select id from public.rooms r4 where r4.code = v_code order by created_at desc limit 1)) = 2,
+    'party rounds change category');
   update public.room_rounds set ends_at = now() - interval '10 seconds'
   where room_id = (select id from public.rooms r2 where r2.code = v_code order by created_at desc limit 1) and n = 2;
   st := public.dc_room_reveal(v_code, secret);
   perform pg_temp.check(st->'room'->>'status' = 'finished', 'room finishes after last round');
+  o := public.dc_room_summary(v_code);
+  perform pg_temp.check(jsonb_array_length(o) = 3, 'summary has every player');
+  perform pg_temp.check((select (e->>'duplicates')::int from jsonb_array_elements(o) e where e->>'nickname' = 'Ana') = 1, 'summary counts duplicates');
+  perform pg_temp.check((select (e->>'misses')::int from jsonb_array_elements(o) e where e->>'nickname' = 'Carl') = 2, 'summary counts misses and skipped rounds');
 
   -- 7. Security: clients cannot read answers or call internal functions
   set local role anon;

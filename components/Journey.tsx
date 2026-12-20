@@ -2,6 +2,7 @@
 
 import { animate, motion, useMotionValue } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CottageG, HutG, MushroomG, RedHoodG, TreeG } from "@/components/Critters";
 
 const ROAD = "M24 96 C64 96 70 40 110 40 S150 100 190 96 S236 34 270 38 S310 92 336 80";
 const W = 360;
@@ -10,7 +11,7 @@ const H = 132;
 type Pt = { x: number; y: number };
 
 /**
- * A winding road from A to B. Distance travelled = score. When the latest answer
+ * A forest path from home to Grandma's cottage. Distance travelled = score. When the latest answer
  * was rare (tier >= 3) the traveller takes a straight dashed shortcut instead of
  * following the road, which is the whole idea of a "deep cut".
  */
@@ -88,29 +89,25 @@ export function Journey({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxHeight: compact ? 110 : 150 }} role="img" aria-label={`${score} / ${max}`}>
-      {/* scenery */}
-      <g opacity="0.9">
-        <path d="M166 54l14-22 14 22z" fill="#d9ceb7" />
-        <path d="M180 54l10-15 10 15z" fill="#cbbfa5" />
-        <path d="M290 118l12-18 12 18z" fill="#d9ceb7" />
-        {[[60, 60], [84, 118], [232, 110], [316, 46], [226, 26]].map(([x, y], i) => (
-          <g key={i}>
-            <rect x={x - 1.5} y={y} width="3" height="7" fill="#b9a789" />
-            <circle cx={x} cy={y - 3} r="7" fill={i % 2 ? "#9fd3b4" : "#b7dfc4"} />
-          </g>
+      {/* scenery: a little forest the path winds through */}
+      <g>
+        <path d="M0 124 Q90 110 180 122 T360 116 V132 H0z" fill="#cfe2b3" />
+        {[[70, 66, 0], [150, 70, 1], [206, 64, 0], [128, 128, 2], [250, 128, 1], [300, 60, 2], [104, 30, 1], [236, 30, 0]].map(([x, y, k], i) => (
+          <TreeG key={i} x={x} y={y} s={0.42} kind={k} />
         ))}
-        <path d="M0 124 Q90 108 180 122 T360 116 V132 H0z" fill="#cfe6f2" />
+        <MushroomG x={60} y={120} s={0.7} />
+        <MushroomG x={318} y={124} s={0.6} />
       </g>
 
       {/* road */}
-      <path d={ROAD} fill="none" stroke="var(--road)" strokeWidth="14" strokeLinecap="round" />
-      <path d={ROAD} fill="none" stroke="#fff" strokeWidth="1.6" strokeDasharray="6 7" strokeLinecap="round" />
+      <path d={ROAD} fill="none" stroke="#c9ad7d" strokeWidth="16" strokeLinecap="round" />
+      <path d={ROAD} fill="none" stroke="var(--road)" strokeWidth="13" strokeLinecap="round" />
       <path
         ref={pathRef}
         d={ROAD}
         fill="none"
         stroke="var(--accent)"
-        strokeWidth="6"
+        strokeWidth="4"
         strokeLinecap="round"
         strokeDasharray={len ? `${trail * len} ${len}` : undefined}
         style={{ opacity: len ? 0.9 : 0 }}
@@ -148,25 +145,21 @@ export function Journey({
         </g>
       )}
 
-      {/* A and B */}
+      {/* home and Grandma's cottage */}
       <g>
-        <circle cx="24" cy="96" r="11" fill="var(--text)" />
-        <text x="24" y="100.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fff">A</text>
+        <HutG x={24} y={92} s={0.55} />
         <text x="24" y="122" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">{labels.start}</text>
       </g>
       <g>
-        <path d="M336 80V54" stroke="var(--text)" strokeWidth="2.5" />
-        <path d="M337 54h16l-4 6 4 6h-16z" fill="var(--accent)" />
-        <circle cx="336" cy="80" r="11" fill="var(--text)" />
-        <text x="336" y="84.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fff">B</text>
-        <text x="336" y="106" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">{labels.finish}</text>
+        <CottageG x={338} y={78} s={0.5} />
+        <text x="338" y="102" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--text)">{labels.finish}</text>
       </g>
 
-      {/* traveller */}
-      <g transform={`translate(${pos.x} ${pos.y})`}>
-        <motion.circle r="13" fill="var(--accent)" opacity="0.25" animate={{ r: [10, 16, 10] }} transition={{ duration: 1.6, repeat: Infinity }} />
-        <circle r="8.5" fill="#fff" stroke="var(--text)" strokeWidth="3" />
-        <circle r="3" fill="var(--accent)" />
+      {/* traveller: a little red hood with a basket */}
+      <g transform={`translate(${pos.x} ${pos.y - 12})`}>
+        <motion.g animate={{ y: [0, -2.5, 0] }} transition={{ duration: 0.5, repeat: Infinity }}>
+          <RedHoodG scale={0.5} />
+        </motion.g>
       </g>
     </svg>
   );
