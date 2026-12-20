@@ -1,23 +1,26 @@
 :root {
-  /* Paper-map palette */
-  --bg: #f6f1e6;
-  --panel: #fffdf8;
-  --panel-2: #efe7d6;
-  --line: #e2d7c1;
-  --text: #1d2b3a;
-  --muted: #6d7685;
-  --accent: #ff5a36;
+  /* Storybook woodland palette */
+  --bg: #f5ecd7;
+  --panel: #fffaf0;
+  --panel-2: #efe3c8;
+  --line: #e3d3b2;
+  --text: #2b2118;
+  --muted: #7b6a58;
+  --accent: #d23c2f;
   --accent-ink: #ffffff;
-  --road: #cfc4ad;
-  --good: #1fa37a;
-  --bad: #e5484d;
+  --accent-shadow: #962a20;
+  --forest: #2f5d3a;
+  --moss: #6c9a4a;
+  --road: #e2cb9c;
+  --good: #4f8a3a;
+  --bad: #b8412f;
   /* Route tiers: main road -> deep cut */
-  --t1: #8a94a6;
-  --t2: #22a59a;
-  --t3: #3b74f0;
-  --t4: #8b5cf6;
-  --t5: #ff5a36;
-  --shadow: 0 1px 0 rgba(29, 43, 58, 0.04), 0 6px 18px rgba(29, 43, 58, 0.07);
+  --t1: #a08f78;
+  --t2: #6c9a4a;
+  --t3: #2f7f8a;
+  --t4: #7b4fa0;
+  --t5: #d23c2f;
+  --shadow: 0 1px 0 rgba(43, 33, 24, 0.05), 0 6px 18px rgba(43, 33, 24, 0.09);
 }
 
 * { box-sizing: border-box; }
@@ -25,9 +28,9 @@
 html, body {
   margin: 0;
   background:
-    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.7), transparent 40%),
-    repeating-linear-gradient(0deg, transparent 0 39px, rgba(29, 43, 58, 0.035) 39px 40px),
-    repeating-linear-gradient(90deg, transparent 0 39px, rgba(29, 43, 58, 0.035) 39px 40px),
+    radial-gradient(circle at 15% 0%, rgba(255, 252, 240, 0.9), transparent 45%),
+    radial-gradient(circle at 100% 100%, rgba(108, 154, 74, 0.16), transparent 40%),
+    radial-gradient(rgba(43, 33, 24, 0.05) 1px, transparent 1.2px) 0 0 / 22px 22px,
     var(--bg);
   color: var(--text);
   font-family: "Nunito Variable", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -82,10 +85,10 @@ button, .btn {
   color: var(--accent-ink);
   text-align: center;
   text-decoration: none;
-  box-shadow: 0 3px 0 #c9381a;
+  box-shadow: 0 3px 0 var(--accent-shadow);
   transition: transform 0.08s, box-shadow 0.08s;
 }
-button:active, .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9381a; }
+button:active, .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-shadow); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.ghost, .btn.ghost {
   background: var(--panel);
@@ -93,7 +96,7 @@ button.ghost, .btn.ghost {
   border: 1.5px solid var(--line);
   box-shadow: 0 3px 0 var(--line);
 }
-button.dark, .btn.dark { background: var(--text); color: #fff; box-shadow: 0 3px 0 #0b131c; }
+button.dark, .btn.dark { background: var(--forest); color: #fff; box-shadow: 0 3px 0 #1b3a22; }
 
 .langs { display: flex; gap: 8px; flex-wrap: wrap; }
 .langs button {

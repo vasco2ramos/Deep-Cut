@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 
 /**
- * The Deep Cut mark: a winding road from A to B with a straight shortcut
+ * The Deep Cut mark: a forest path from A to B with a straight shortcut
  * slicing across it. The cut draws itself on mount when `animate` is set.
  */
 export function LogoMark({ size = 48, animate = false }: { size?: number; animate?: boolean }) {
@@ -15,17 +15,17 @@ export function LogoMark({ size = 48, animate = false }: { size?: number; animat
     : {};
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Deep Cut">
-      <rect x="2" y="2" width="60" height="60" rx="16" fill="#1d2b3a" />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="#2f5d3a" />
       {/* the long way round: up and over */}
-      <path d="M15 49 V25 Q15 15 25 15 H49" fill="none" stroke="#e9dcc2" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M15 49 V25 Q15 15 25 15 H49" fill="none" stroke="#1d2b3a" strokeWidth="1.6" strokeDasharray="3 4" strokeLinecap="round" />
+      <path d="M15 49 V25 Q15 15 25 15 H49" fill="none" stroke="#ecdcb4" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15 49 V25 Q15 15 25 15 H49" fill="none" stroke="#2f5d3a" strokeWidth="1.6" strokeDasharray="3 4" strokeLinecap="round" />
       {/* B */}
-      <circle cx="49" cy="15" r="5.5" fill="#fffdf8" stroke="#e9dcc2" strokeWidth="3" />
+      <circle cx="49" cy="15" r="5.5" fill="#fffdf8" stroke="#ecdcb4" strokeWidth="3" />
       {/* the deep cut, straight from A to B */}
-      <motion.path d="M15 49 L41 23" fill="none" stroke="#ff5a36" strokeWidth="6" strokeLinecap="round" {...draw} />
-      <motion.path d="M30 21 H43 V34" fill="none" stroke="#ff5a36" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" style={{ originX: "43px", originY: "21px" }} {...pop} />
+      <motion.path d="M15 49 L41 23" fill="none" stroke="#e0483a" strokeWidth="6" strokeLinecap="round" {...draw} />
+      <motion.path d="M30 21 H43 V34" fill="none" stroke="#e0483a" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" style={{ originX: "43px", originY: "21px" }} {...pop} />
       {/* A */}
-      <circle cx="15" cy="49" r="5.5" fill="#fffdf8" stroke="#ff5a36" strokeWidth="3" />
+      <circle cx="15" cy="49" r="5.5" fill="#fffdf8" stroke="#e0483a" strokeWidth="3" />
     </svg>
   );
 }

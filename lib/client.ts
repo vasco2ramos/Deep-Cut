@@ -128,6 +128,18 @@ export const party = {
   submit: (code: string, text: string) =>
     rpc<RoomState>("dc_room_submit", { p_code: code, p_player: playerId(), p_text: text }),
   reveal: (code: string, secret: string) => rpc<RoomState>("dc_room_reveal", { p_code: code, p_secret: secret }),
+  summary: (code: string) => rpc<PlayerSummary[]>("dc_room_summary", { p_code: code }),
+};
+
+export type PlayerSummary = {
+  nickname: string;
+  score: number;
+  deep_cuts: number;
+  shortcuts: number;
+  scored: number;
+  duplicates: number;
+  misses: number;
+  best: null | { answer: string; tier: number; points: number; prompt: string | null };
 };
 
 export function hostSecret(code: string, secret?: string) {
