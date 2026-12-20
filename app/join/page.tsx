@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Confetti, CountUp, RarityMeter, TimerRing, Vinyl, WordReveal, tierColor } from "@/components/anim";
+import { RouteSign } from "@/components/icons";
 import { getLang, party, setLang as saveLang } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
@@ -263,6 +264,9 @@ function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>
     <div className="panel" style={{ gap: 16, position: "relative" }}>
       {done && !dup && tier && tier >= 4 && <Confetti />}
       <p className="muted small">{r.prompt}</p>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <RouteSign outcome={(me?.outcome ?? "empty") as "scored"} tier={me?.outcome === "scored" ? tier : null} size={84} />
+      </div>
       <RarityMeter tier={tier} names={t.tiers} onDone={() => setDone(true)} compact />
       <AnimatePresence>
         {done && (
@@ -277,7 +281,7 @@ function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>
             </div>
             <p>
               {dup
-                ? `${t.duplicate}: ${me?.matched ?? ""}`
+                ? `${t.outcomeTitle.duplicate}: ${me?.matched ?? ""}`
                 : me?.outcome === "scored"
                   ? t.countedAs(me.matched ?? "")
                   : me?.outcome === "late"

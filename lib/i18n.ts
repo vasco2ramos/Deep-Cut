@@ -64,11 +64,23 @@ type Dict = {
   roomNotFound: string;
   youPlaced: (rank: number, n: number) => string;
   scores: string;
+  todaysTrip: string;
+  randomTrip: string;
+  randomIntro: string;
+  allCategories: string;
+  categories: Record<string, string>;
+  km: (n: number) => string;
+  traveled: (n: number, max: number) => string;
+  startLabel: string;
+  finish: string;
+  shortcut: string;
+  outcomeTitle: Record<"no_match" | "late" | "empty" | "duplicate", string>;
+  anotherTrip: string;
 };
 
 export const T: Record<Lang, Dict> = {
   en: {
-    tagline: "Every answer counts. The rare ones count more.",
+    tagline: "Get from A to B. Obvious answers take the main road. Rare ones are shortcuts.",
     playDaily: "Play today's 7",
     party: "Party mode (TV)",
     comingSoon: "TV + phones",
@@ -76,7 +88,7 @@ export const T: Record<Lang, Dict> = {
     howItWorks: "How it works",
     rules: [
       "7 prompts a day, 25 seconds each.",
-      "Any correct answer scores. Rarer answers score more.",
+      "Every correct answer moves you along. Rarer answers are shortcuts that cover more ground.",
       "Small typos are fine.",
     ],
     loading: "Loading…",
@@ -97,7 +109,7 @@ export const T: Record<Lang, Dict> = {
     share: "Copy result",
     copied: "Copied",
     home: "Home",
-    tiers: ["Chart Topper", "Radio Hit", "Album Track", "B-Side", "Deep Cut"],
+    tiers: ["Main Road", "Side Street", "Back Alley", "Secret Path", "Deep Cut"],
     error: "Something went wrong.",
     retry: "Try again",
     rarityCaption: (n, total) => `${n} of ${total} accepted answers are in this tier`,
@@ -125,9 +137,21 @@ export const T: Record<Lang, Dict> = {
     roomNotFound: "Room not found. Check the code on the TV.",
     youPlaced: (rank, n) => `You placed ${rank} of ${n}`,
     scores: "Scores",
+    todaysTrip: "Today's trip",
+    randomTrip: "Random trip",
+    randomIntro: "7 random prompts, as many trips as you like",
+    allCategories: "Everything",
+    categories: { geography: "Geography", capitals: "Capitals", elements: "Elements", planets: "Space", zodiac: "Zodiac", greek: "Greek letters", languages: "Languages", olympic_sports: "Sport" },
+    km: (n) => `${n} km`,
+    traveled: (n, max) => `${n} of ${max} km`,
+    startLabel: "Start",
+    finish: "Finish",
+    shortcut: "Shortcut!",
+    outcomeTitle: { no_match: "Dead end", late: "Missed the train", empty: "Stalled", duplicate: "Traffic jam" },
+    anotherTrip: "Another trip",
   },
   pt: {
-    tagline: "Todas as respostas contam. As raras contam mais.",
+    tagline: "Vai de A a B. Respostas óbvias seguem pela estrada principal. As raras são atalhos.",
     playDaily: "Jogar os 7 de hoje",
     party: "Modo festa (TV)",
     comingSoon: "TV + telemóveis",
@@ -135,7 +159,7 @@ export const T: Record<Lang, Dict> = {
     howItWorks: "Como funciona",
     rules: [
       "7 perguntas por dia, 25 segundos cada.",
-      "Qualquer resposta certa pontua. As mais raras valem mais.",
+      "Cada resposta certa faz-te avançar. As mais raras são atalhos e levam-te mais longe.",
       "Pequenos erros de escrita são aceites.",
     ],
     loading: "A carregar…",
@@ -156,7 +180,7 @@ export const T: Record<Lang, Dict> = {
     share: "Copiar resultado",
     copied: "Copiado",
     home: "Início",
-    tiers: ["Número 1", "Êxito da Rádio", "Faixa do Álbum", "Lado B", "Deep Cut"],
+    tiers: ["Estrada Principal", "Rua Lateral", "Travessa", "Atalho Secreto", "Deep Cut"],
     error: "Algo correu mal.",
     retry: "Tentar outra vez",
     rarityCaption: (n, total) => `${n} de ${total} respostas aceites estão neste nível`,
@@ -184,9 +208,21 @@ export const T: Record<Lang, Dict> = {
     roomNotFound: "Sala não encontrada. Confirma o código na TV.",
     youPlaced: (rank, n) => `Ficaste em ${rank}.º de ${n}`,
     scores: "Pontuação",
+    todaysTrip: "Viagem de hoje",
+    randomTrip: "Viagem aleatória",
+    randomIntro: "7 perguntas ao acaso, quantas viagens quiseres",
+    allCategories: "Tudo",
+    categories: { geography: "Geografia", capitals: "Capitais", elements: "Elementos", planets: "Espaço", zodiac: "Zodíaco", greek: "Letras gregas", languages: "Línguas", olympic_sports: "Desporto" },
+    km: (n) => `${n} km`,
+    traveled: (n, max) => `${n} de ${max} km`,
+    startLabel: "Partida",
+    finish: "Chegada",
+    shortcut: "Atalho!",
+    outcomeTitle: { no_match: "Beco sem saída", late: "Perdeste o comboio", empty: "Ficaste parado", duplicate: "Engarrafamento" },
+    anotherTrip: "Outra viagem",
   },
   it: {
-    tagline: "Ogni risposta conta. Quelle rare contano di più.",
+    tagline: "Vai da A a B. Le risposte ovvie prendono la strada principale. Quelle rare sono scorciatoie.",
     playDaily: "Gioca i 7 di oggi",
     party: "Modalità festa (TV)",
     comingSoon: "TV + telefoni",
@@ -194,7 +230,7 @@ export const T: Record<Lang, Dict> = {
     howItWorks: "Come funziona",
     rules: [
       "7 domande al giorno, 25 secondi ciascuna.",
-      "Ogni risposta giusta fa punti. Quelle più rare valgono di più.",
+      "Ogni risposta giusta ti fa avanzare. Quelle più rare sono scorciatoie e ti portano più lontano.",
       "Piccoli errori di battitura vanno bene.",
     ],
     loading: "Caricamento…",
@@ -215,7 +251,7 @@ export const T: Record<Lang, Dict> = {
     share: "Copia il risultato",
     copied: "Copiato",
     home: "Home",
-    tiers: ["Numero 1", "Hit Radiofonico", "Traccia dell'Album", "Lato B", "Deep Cut"],
+    tiers: ["Strada Principale", "Via Laterale", "Stradina", "Sentiero Segreto", "Deep Cut"],
     error: "Qualcosa è andato storto.",
     retry: "Riprova",
     rarityCaption: (n, total) => `${n} su ${total} risposte accettate sono in questo livello`,
@@ -243,6 +279,18 @@ export const T: Record<Lang, Dict> = {
     roomNotFound: "Stanza non trovata. Controlla il codice sulla TV.",
     youPlaced: (rank, n) => `Sei arrivato ${rank}° su ${n}`,
     scores: "Punteggi",
+    todaysTrip: "Viaggio di oggi",
+    randomTrip: "Viaggio a caso",
+    randomIntro: "7 domande a caso, tutti i viaggi che vuoi",
+    allCategories: "Tutto",
+    categories: { geography: "Geografia", capitals: "Capitali", elements: "Elementi", planets: "Spazio", zodiac: "Zodiaco", greek: "Lettere greche", languages: "Lingue", olympic_sports: "Sport" },
+    km: (n) => `${n} km`,
+    traveled: (n, max) => `${n} di ${max} km`,
+    startLabel: "Partenza",
+    finish: "Arrivo",
+    shortcut: "Scorciatoia!",
+    outcomeTitle: { no_match: "Vicolo cieco", late: "Hai perso il treno", empty: "Sei rimasto fermo", duplicate: "Ingorgo" },
+    anotherTrip: "Un altro viaggio",
   },
 };
 

@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "A daily trivia game where rare answers score more.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14110f" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f6f1e6" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

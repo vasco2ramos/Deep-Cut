@@ -156,12 +156,12 @@ export function TierBars({ counts, tier, caption }: { counts: number[]; tier: nu
   const max = Math.max(1, ...counts);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 64 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 72 }}>
         {counts.map((n, i) => (
           <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
             <motion.div
               initial={{ height: 0 }}
-              animate={{ height: (n / max) * 52 + 4 }}
+              animate={{ height: (n / max) * 44 + 4 }}
               transition={{ delay: 0.1 + i * 0.07, duration: 0.5, ease: "easeOut" }}
               style={{
                 width: "100%",
@@ -171,6 +171,9 @@ export function TierBars({ counts, tier, caption }: { counts: number[]; tier: nu
                 outline: tier === i + 1 ? "2px solid var(--text)" : "none",
               }}
             />
+            <span style={{ fontSize: 11, fontWeight: 800, color: tier === i + 1 ? tierColor(i + 1) : "var(--muted)" }}>
+              {[10, 25, 50, 75, 100][i]}
+            </span>
           </div>
         ))}
       </div>
@@ -208,25 +211,24 @@ export function Confetti({ count = 28 }: { count?: number }) {
   );
 }
 
-/** Spinning record, the game's mark. */
+/** Compass, the game's mark. Named Vinyl for backwards compatibility. */
 export function Vinyl({ size = 72, spinning = true }: { size?: number; spinning?: boolean }) {
   return (
-    <motion.svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 100"
-      animate={spinning ? { rotate: 360 } : { rotate: 0 }}
-      transition={spinning ? { duration: 3, repeat: Infinity, ease: "linear" } : undefined}
-      aria-hidden
-    >
-      <circle cx="50" cy="50" r="48" fill="#0b0908" stroke="#2a2420" />
-      {[40, 34, 28].map((r) => (
-        <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#221c18" strokeWidth="1.2" />
-      ))}
-      <path d="M50 6 A44 44 0 0 1 90 34" stroke="rgba(255,255,255,0.12)" strokeWidth="3" fill="none" />
-      <circle cx="50" cy="50" r="17" fill="var(--accent)" />
-      <circle cx="50" cy="50" r="3" fill="#0b0908" />
-    </motion.svg>
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
+      <circle cx="50" cy="50" r="46" fill="var(--panel)" stroke="var(--text)" strokeWidth="5" />
+      <circle cx="50" cy="50" r="36" fill="none" stroke="var(--line)" strokeWidth="2" strokeDasharray="3 5" />
+      <motion.g
+        style={{ originX: "50px", originY: "50px" }}
+        animate={spinning ? { rotate: [0, 25, -15, 360] } : { rotate: 0 }}
+        transition={spinning ? { duration: 4, repeat: Infinity, ease: "easeInOut" } : undefined}
+      >
+        <path d="M50 12 L60 50 L50 50z" fill="var(--accent)" />
+        <path d="M50 12 L40 50 L50 50z" fill="#ff8a6c" />
+        <path d="M50 88 L40 50 L50 50z" fill="var(--text)" />
+        <path d="M50 88 L60 50 L50 50z" fill="#4a5a6c" />
+      </motion.g>
+      <circle cx="50" cy="50" r="5" fill="var(--panel)" stroke="var(--text)" strokeWidth="3" />
+    </svg>
   );
 }
 
