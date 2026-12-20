@@ -39,6 +39,7 @@ export function setLang(lang: Lang) {
 export type Result = {
   idx: number;
   prompt: string;
+  category?: string;
   input: string;
   matched: string | null;
   tier: number | null;
@@ -48,6 +49,7 @@ export type Result = {
 
 export type PlayState = {
   play_id: string;
+  kind?: "daily" | "random";
   day: string;
   lang: Lang;
   total: number;
@@ -56,7 +58,7 @@ export type PlayState = {
   results: Result[];
 };
 
-export type OpenedPrompt = { idx: number; prompt: string; timer_s: number; seconds_left: number };
+export type OpenedPrompt = { idx: number; prompt: string; category?: string; timer_s: number; seconds_left: number };
 
 export type SubmitResult = {
   idx: number;
@@ -77,6 +79,10 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 
 export const api = {
   startDaily: (lang: Lang) => rpc<PlayState>("dc_start_daily", { p_player: playerId(), p_lang: lang }),
+  startRandom: (lang: Lang, category: string | null) =>
+    rpc<PlayState>("dc_start_random", { p_player: playerId(), p_lang: lang, p_category: category }),
+  getPlay: (play: string) => rpc<PlayState>("dc_get_play", { p_play: play, p_player: playerId() }),
+  categories: () => rpc<{ category: string; prompts: number }[]>("dc_categories", {}),
   openPrompt: (play: string, idx: number) =>
     rpc<OpenedPrompt>("dc_open_prompt", { p_play: play, p_player: playerId(), p_idx: idx }),
   submit: (play: string, idx: number, text: string) =>

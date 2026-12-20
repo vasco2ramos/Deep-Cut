@@ -1,6 +1,6 @@
 # Deep Cut
 
-A trivia game where any correct answer scores, and rarer answers score more. Players pick English, Portuguese or Italian. Party mode (TV + phones) comes next.
+A trivia road trip: get from A to B, and rarer answers are shortcuts that cover more ground. Players pick English, Portuguese or Italian. Party mode (TV + phones) comes next.
 
 ## Run it
 
@@ -40,6 +40,17 @@ pip install wordfreq
 npm pack world-countries && tar xzf world-countries-*.tgz
 python3 content/build_countries_seed.py package/countries.json
 ```
+
+## Tests
+
+`supabase/tests/game_test.sql` checks matching (accents, typos, aliases, wrong answers), content integrity (every prompt and answer has text, tiers and names in all three languages), the daily and random flows, party mode (duplicates, host-only actions, finishing) and security (anon can't read answers or call internal functions). It runs in a transaction and rolls back.
+
+- On every push and pull request, GitHub Actions starts a fresh local Supabase, applies all migrations and runs the suite, plus typecheck and build.
+- Nightly (and on demand) it runs the same suite against production if the `SUPABASE_DB_URL` repository secret is set.
+
+Run it yourself: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/game_test.sql`
+
+Note: the production database was migrated through the Supabase connector, so its migration history names don't match these filenames one to one. The schema matches; don't run `supabase db push` against production without reconciling first.
 
 ## Roadmap
 

@@ -1,0 +1,200 @@
+-- Deep Cut test suite. Runs inside a transaction and rolls back, so it is safe
+-- against any database. CI: psql -v ON_ERROR_STOP=1 -f supabase/tests/game_test.sql
+-- A failing check raises an exception with its label.
+
+begin;
+
+create function pg_temp.check(cond boolean, label text) returns void language plpgsql as $$
+begin
+  if cond is not true then raise exception 'FAIL: %', label; end if;
+  update pg_temp.t_count set n = n + 1;
+end $$;
+
+create table pg_temp.t_count (n int);
+insert into pg_temp.t_count values (0);
+grant select, update on pg_temp.t_count to public;
+
+-- Matching cases: prompt slug, player language, input, expected answer key (null = no match)
+create table pg_temp.t_match (slug text, lang text, input text, expected text);
+insert into pg_temp.t_match values
+  -- exact, any language
+  ('country-europe', 'it', 'germany', 'DEU'), ('country-europe', 'it', 'Germania', 'DEU'),
+  ('country-europe', 'pt', 'Alemanha', 'DEU'), ('country-europe', 'en', 'UK', 'GBR'),
+  ('country-europe', 'pt', 'Poland', 'POL'), ('country-europe', 'it', 'Czech Republic', 'CZE'),
+  -- accents and articles
+  ('country-europe', 'pt', 'Polonia', 'POL'), ('country-any', 'it', 'l''Italia', 'ITA'),
+  ('country-any', 'pt', 'Sao Tome e Principe', 'STP'),
+  -- typos
+  ('country-europe', 'en', 'Portgual', 'PRT'), ('country-europe', 'en', 'Itlay', 'ITA'),
+  ('country-europe', 'en', 'Lichtenstein', 'LIE'), ('country-europe', 'en', 'Spian', 'ESP'),
+  ('country-any', 'en', 'Austrlia', 'AUS'), ('country-any', 'en', 'Omen', 'OMN'),
+  ('country-africa', 'en', 'Nigera', 'NGA'), ('country-asia', 'en', 'Irak', 'IRQ'),
+  ('country-europe', 'pt', 'Frnce', 'FRA'), ('country-any', 'it', 'Spian', 'ESP'),
+  -- wrong category or nonsense
+  ('country-europe', 'en', 'Brazil', null), ('country-europe', 'en', 'xyz', null),
+  ('country-any', 'en', 'New Caledonia', null), ('country-any', 'en', 'Narnia', null),
+  -- short inputs stay strict
+  ('country-any', 'en', 'Pe', null),
+  -- per-prompt aliases
+  ('world-cup-winner', 'en', 'England', 'GBR'), ('world-cup-winner', 'pt', 'Inglaterra', 'GBR'),
+  ('country-any', 'en', 'England', null),
+  -- lists
+  ('element-noble', 'en', 'Argon', 'Ar'), ('element-noble', 'it', 'Xeno', 'Xe'), ('element-noble', 'en', 'Iron', null),
+  ('element-any', 'pt', 'Ferro', 'Fe'), ('element-any', 'en', 'Au', 'Au'),
+  ('planet', 'it', 'Giove', 'jupiter'), ('planet', 'en', 'Pluto', null),
+  ('capital-europe', 'pt', 'Lisboa', 'PRT'), ('capital-europe', 'it', 'Lisbona', 'PRT'),
+  ('capital-europe', 'en', 'Roma', 'ITA'), ('capital-any', 'en', 'La Paz', 'BOL'),
+  ('olympic-sport-2028', 'en', 'Swimming', 'aquatics'), ('olympic-sport-2028', 'pt', 'Futebol', 'football'),
+  ('language', 'it', 'Portoghese', 'pt'), ('greek-letter', 'en', 'Lamda', 'lambda');
+
+do $$
+declare
+  m record;
+  got text;
+  p uuid := '00000000-0000-4000-8000-00000000aaaa';
+  q uuid := '00000000-0000-4000-8000-00000000bbbb';
+  st jsonb; o jsonb; r jsonb; play uuid; play2 uuid; i int;
+  answer text;
+  room jsonb; v_code text; secret uuid; pid uuid;
+  denied boolean;
+begin
+  -- 1. Normalisation
+  perform pg_temp.check(public.dc_norm('  L''Italia ') = 'italia', 'norm strips article and punctuation');
+  perform pg_temp.check(public.dc_norm('São Tomé') = 'sao tome', 'norm strips accents');
+  perform pg_temp.check(public.dc_norm('The Netherlands') = 'netherlands', 'norm strips English article');
+
+  -- 2. Matching table
+  for m in select * from pg_temp.t_match loop
+    select a.key into got
+    from public.dc_match((select id from public.prompts where slug = m.slug), m.lang, m.input) x
+    join public.answers a on a.id = x.answer_id;
+    perform pg_temp.check(got is not distinct from m.expected,
+      format('match %s/%s "%s" expected %s got %s', m.slug, m.lang, m.input, coalesce(m.expected, 'none'), coalesce(got, 'none')));
+    got := null;
+  end loop;
+
+  -- 3. Content integrity
+  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 40, 'at least 40 live prompts');
+  perform pg_temp.check(not exists (
+    select 1 from public.prompts p cross join public.languages l
+    where not exists (select 1 from public.prompt_texts t where t.prompt_id = p.id and t.lang = l.code)),
+    'every prompt has text in every language');
+  perform pg_temp.check(not exists (
+    select 1 from public.answers a cross join public.languages l
+    where not exists (select 1 from public.answer_tiers t where t.answer_id = a.id and t.lang = l.code)),
+    'every answer has a tier in every language');
+  perform pg_temp.check(not exists (
+    select 1 from public.answers a cross join public.languages l
+    where not exists (select 1 from public.answer_names n where n.answer_id = a.id and n.lang = l.code and n.is_primary)),
+    'every answer has a primary name in every language');
+  perform pg_temp.check(not exists (
+    select 1 from public.prompts p where (select count(*) from public.answers a where a.prompt_id = p.id) < 5),
+    'every prompt has at least 5 answers');
+  perform pg_temp.check(not exists (
+    select 1 from public.answer_names where norm = ''), 'no empty normalised names');
+
+  -- 4. Daily game
+  st := public.dc_start_daily(p, 'pt');
+  play := (st->>'play_id')::uuid;
+  perform pg_temp.check((st->>'total')::int = 7, 'daily has 7 prompts');
+  perform pg_temp.check(st->>'kind' = 'daily', 'daily kind');
+  perform pg_temp.check((public.dc_start_daily(p, 'pt')->>'play_id')::uuid = play, 'daily resumes the same play');
+
+  o := public.dc_open_prompt(play, p, 0);
+  perform pg_temp.check(o->>'prompt' is not null and (o->>'seconds_left')::numeric > 20, 'open prompt returns text and time');
+  perform pg_temp.check(o->>'category' is not null, 'open prompt returns category');
+  select n.name into answer
+  from public.play_prompts pp join public.answer_names n on n.prompt_id = pp.prompt_id and n.lang = 'pt' and n.is_primary
+  where pp.play_id = play and pp.idx = 0 limit 1;
+  r := public.dc_submit(play, p, 0, answer);
+  perform pg_temp.check(r->>'outcome' = 'scored' and (r->>'points')::int > 0, 'correct answer scores');
+  perform pg_temp.check(jsonb_array_length(r->'context'->'tier_counts') = 5, 'submit returns tier counts');
+
+  begin
+    perform public.dc_submit(play, p, 0, answer);
+    perform pg_temp.check(false, 'resubmit should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'already_answered', 'resubmit blocked');
+  end;
+  begin
+    perform public.dc_open_prompt(play, q, 1);
+    perform pg_temp.check(false, 'other player should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'play_not_found', 'other player blocked');
+  end;
+
+  perform public.dc_open_prompt(play, p, 1);
+  update public.play_prompts set opened_at = now() - interval '60 seconds' where play_id = play and idx = 1;
+  r := public.dc_submit(play, p, 1, answer);
+  perform pg_temp.check(r->>'outcome' = 'late' and (r->>'points')::int = 0, 'late answer scores 0');
+
+  perform public.dc_open_prompt(play, p, 2);
+  r := public.dc_submit(play, p, 2, '');
+  perform pg_temp.check(r->>'outcome' = 'empty', 'empty answer');
+
+  -- 5. Random trips
+  st := public.dc_start_random(p, 'it');
+  play2 := (st->>'play_id')::uuid;
+  perform pg_temp.check(st->>'kind' = 'random' and (st->>'total')::int = 7, 'random trip has 7 prompts');
+  perform pg_temp.check((public.dc_start_random(p, 'it')->>'play_id')::uuid <> play2, 'each random trip is new');
+  perform pg_temp.check((public.dc_start_random(p, 'en', 'planets')->>'total')::int = 1, 'category filter limits prompts');
+  perform pg_temp.check((public.dc_get_play(play2, p)->>'play_id')::uuid = play2, 'get_play resumes');
+
+  -- 6. Party mode
+  room := public.dc_room_create('en', 2);
+  v_code := room->>'code'; secret := (room->>'host_secret')::uuid;
+  perform public.dc_room_join(v_code, p, 'Ana', 'pt');
+  perform public.dc_room_join(v_code, q, 'Bruno', 'it');
+  perform public.dc_room_join(v_code, '00000000-0000-4000-8000-00000000cccc', 'Carl', 'en');
+  st := public.dc_room_start_round(v_code, secret);
+  perform pg_temp.check((st->'round'->>'n')::int = 1, 'round 1 starts');
+  perform pg_temp.check(public.dc_room_state(v_code, p)->'round'->>'prompt'
+                        <> public.dc_room_state(v_code, q)->'round'->>'prompt', 'players see prompt in own language');
+  begin
+    perform public.dc_room_start_round(v_code, gen_random_uuid());
+    perform pg_temp.check(false, 'wrong secret should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'not_host', 'host secret required');
+  end;
+  begin
+    perform public.dc_room_reveal(v_code, secret);
+    perform pg_temp.check(false, 'early reveal should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'round_not_over', 'early reveal blocked');
+  end;
+
+  select rr.prompt_id into pid from public.room_rounds rr join public.rooms x on x.id = rr.room_id
+  where x.code = v_code order by x.created_at desc, rr.n desc limit 1;
+  select n.name into answer from public.answer_names n join public.answer_tiers t on t.answer_id = n.answer_id and t.lang = 'en'
+  where n.prompt_id = pid and n.lang = 'en' and n.is_primary order by t.tier, n.name limit 1;
+  perform public.dc_room_submit(v_code, p, answer);
+  perform public.dc_room_submit(v_code, q, answer);
+  perform public.dc_room_submit(v_code, '00000000-0000-4000-8000-00000000cccc', 'not a real answer');
+  st := public.dc_room_reveal(v_code, secret);
+  perform pg_temp.check((select count(*) from jsonb_array_elements(st->'round'->'reveal') e where e->>'outcome' = 'duplicate') = 2,
+    'same answer twice is a duplicate');
+  perform pg_temp.check((select sum((e->>'points')::int) from jsonb_array_elements(st->'round'->'reveal') e) = 0,
+    'duplicates and misses score 0');
+  st := public.dc_room_start_round(v_code, secret);
+  update public.room_rounds set ends_at = now() - interval '10 seconds'
+  where room_id = (select id from public.rooms r2 where r2.code = v_code order by created_at desc limit 1) and n = 2;
+  st := public.dc_room_reveal(v_code, secret);
+  perform pg_temp.check(st->'room'->>'status' = 'finished', 'room finishes after last round');
+
+  -- 7. Security: clients cannot read answers or call internal functions
+  set local role anon;
+  perform pg_temp.check((select count(*) from public.answers) = 0, 'anon sees no answers');
+  perform pg_temp.check((select count(*) from public.answer_names) = 0, 'anon sees no answer names');
+  denied := false;
+  begin
+    perform public.dc_match((select null::uuid), 'en', 'x');
+  exception when insufficient_privilege then denied := true;
+  end;
+  perform pg_temp.check(denied, 'anon cannot call dc_match');
+  perform pg_temp.check((public.dc_start_random(q, 'en')->>'total')::int = 7, 'anon can start a random trip');
+  reset role;
+
+  raise notice 'ALL % CHECKS PASSED', (select n from pg_temp.t_count);
+end $$;
+
+rollback;

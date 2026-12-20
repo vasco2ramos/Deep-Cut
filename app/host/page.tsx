@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Confetti, CountUp, TimerRing, Vinyl, WordReveal, tierColor } from "@/components/anim";
+import { RouteSign } from "@/components/icons";
 import { getLang, hostSecret, party, type RevealRow, type RoomState } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
@@ -312,7 +313,8 @@ function RevealCard({ t, row, isBest }: { t: Dict; row: RevealRow; isBest: boole
       transition={{ duration: dup ? 0.5 : 0.4 }}
       style={{ borderColor: row.tier && !dup ? tierColor(row.tier) : "var(--line)" }}
     >
-      <span className="muted" style={{ width: 180 }}>{row.nickname}</span>
+      <RouteSign outcome={row.outcome} tier={row.tier} size={52} />
+      <span className="muted" style={{ width: 160 }}>{row.nickname}</span>
       <span style={{ flex: 1, fontSize: 30, fontWeight: 700, textDecoration: miss || dup ? "line-through" : "none", opacity: miss ? 0.5 : 1 }}>
         {row.matched ?? (row.input || "—")}
       </span>
@@ -323,12 +325,13 @@ function RevealCard({ t, row, isBest }: { t: Dict; row: RevealRow; isBest: boole
           animate={{ scale: 1, opacity: 1, rotate: -8 }}
           transition={{ delay: 0.25, type: "spring", stiffness: 300, damping: 12 }}
         >
-          {t.duplicate}
+          {t.outcomeTitle.duplicate}
         </motion.span>
       )}
       {row.tier && !dup && <span className={`tier tier-${row.tier}`} style={{ fontSize: 16 }}>{t.tiers[row.tier - 1]}</span>}
-      <span style={{ width: 90, textAlign: "right", fontSize: 30, fontWeight: 800, color: row.points ? tierColor(row.tier) : "var(--muted)" }}>
-        +<CountUp value={row.points} duration={0.5} />
+      {miss && <span className="muted" style={{ fontSize: 16 }}>{t.outcomeTitle[row.outcome as keyof Dict["outcomeTitle"]]}</span>}
+      <span style={{ width: 140, textAlign: "right", fontSize: 30, fontWeight: 800, color: row.points ? tierColor(row.tier) : "var(--muted)" }}>
+        +<CountUp value={row.points} duration={0.5} /> km
       </span>
     </motion.div>
   );
@@ -361,7 +364,7 @@ function Scoreboard({
                 initial={{ width: 0 }}
                 animate={{ width: `${(p.score / top) * 100}%` }}
                 transition={{ duration: 0.9, delay: 0.2 + i * 0.08 }}
-                style={{ height: "100%", background: i === 0 ? "var(--t5)" : "var(--accent)", borderRadius: 11 }}
+                style={{ height: "100%", background: i === 0 ? "var(--t5)" : "var(--t3)", borderRadius: 11 }}
               />
             </div>
             <strong style={{ width: 90, textAlign: "right", fontSize: 26 }}><CountUp value={p.score} /></strong>
