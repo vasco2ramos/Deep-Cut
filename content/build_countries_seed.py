@@ -27,6 +27,7 @@ EXTRA = {
     "CPV": ["Cabo Verde"],
     "COD": ["RDC", "Congo Kinshasa"],
     "COG": ["Congo Brazzaville"],
+    "IRQ": ["Irak"],
     "GBR": ["Britain", "Gran Bretagna", "Gra Bretanha"],
     "KOR": ["South Korea", "Coreia do Sul", "Corea del Sud"],
     "PRK": ["North Korea", "Coreia do Norte", "Corea del Nord"],
