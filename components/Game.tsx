@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Confetti, CountUp, TierBars, TimerRing, WordReveal, tierColor } from "@/components/anim";
 import { CategoryIcon, RouteSign } from "@/components/icons";
 import { Journey } from "@/components/Journey";
+import { LogoMark } from "@/components/Logo";
 import { api, getLang, type OpenedPrompt, type PlayState, type SubmitResult } from "@/lib/client";
 import { T, TIER_POINTS, type Lang } from "@/lib/i18n";
 
@@ -110,7 +111,10 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
   return (
     <>
       <div className="row">
-        <Link href="/" className="muted small" style={{ textDecoration: "none" }}>← {t.home}</Link>
+        <Link href="/" aria-label={t.home} style={{ display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+          <LogoMark size={34} />
+          <span className="muted small">← {t.home}</span>
+        </Link>
         <span className="small" style={{ fontWeight: 800 }}>{title}</span>
       </div>
 

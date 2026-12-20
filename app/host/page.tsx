@@ -4,8 +4,9 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Confetti, CountUp, TimerRing, Vinyl, WordReveal, tierColor } from "@/components/anim";
+import { Confetti, CountUp, TimerRing, WordReveal, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
+import { Logo } from "@/components/Logo";
 import { getLang, hostSecret, party, type RevealRow, type RoomState } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
@@ -49,10 +50,7 @@ function Host() {
   const t = T[lang];
   return (
     <div className="tv">
-      <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-        <Vinyl size={88} />
-        <h1>Deep Cut</h1>
-      </div>
+      <h1 style={{ margin: 0 }}><Logo size={84} animate /></h1>
       <p className="muted" style={{ fontSize: 22 }}>{t.hostIntro}</p>
       <div className="panel" style={{ maxWidth: 560 }}>
         <span className="small muted">{t.language}</span>
@@ -120,10 +118,7 @@ function HostRoom({ code }: { code: string }) {
   return (
     <div className="tv">
       <header className="row">
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <Vinyl size={44} spinning={!!live} />
-          <strong style={{ fontSize: 22 }}>Deep Cut</strong>
-        </div>
+        <Logo size={44} />
         <div className="row" style={{ gap: 20 }}>
           {round && <span className="muted" style={{ fontSize: 20 }}>{t.round(round.n, state.room.rounds_total)}</span>}
           <span className="code-pill">{state.room.code}</span>

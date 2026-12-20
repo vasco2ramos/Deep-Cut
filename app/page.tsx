@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { CategoryIcon, RouteSign } from "@/components/icons";
 import { Journey } from "@/components/Journey";
+import { Logo } from "@/components/Logo";
 import { api, getLang, setLang } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 
@@ -52,8 +53,8 @@ export default function Home() {
   return (
     <>
       <motion.div {...item(0)}>
-        <h1>Deep Cut</h1>
-        <p className="muted" style={{ marginTop: 6 }}>{t.tagline}</p>
+        <h1 style={{ margin: 0 }}><Logo size={56} animate /></h1>
+        <p className="muted" style={{ marginTop: 14 }}>{t.tagline}</p>
       </motion.div>
 
       <motion.div {...item(1)} className="panel" style={{ padding: "8px 10px 4px" }}>
@@ -72,8 +73,8 @@ export default function Home() {
 
       <motion.div {...item(4)} className="panel">
         <div className="row">
-          <strong>{t.randomTrip}</strong>
-          <span className="small muted">{t.randomIntro}</span>
+          <strong style={{ whiteSpace: "nowrap", fontSize: 19 }}>{t.randomTrip}</strong>
+          <span className="small muted" style={{ textAlign: "right" }}>{t.randomIntro}</span>
         </div>
         <div className="pills">
           <Link className="pill" href="/trip" style={{ textDecoration: "none", borderColor: "var(--text)" }}>
