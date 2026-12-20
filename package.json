@@ -1,0 +1,33 @@
+{
+  "name": "deep-cut",
+  "version": "0.1.0",
+  "directories": {
+    "lib": "lib"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vasco2ramos/deep-cut.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vasco2ramos/deep-cut/issues"
+  },
+  "homepage": "https://github.com/vasco2ramos/deep-cut#readme",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "next": "^15.5.31",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}

@@ -1,0 +1,19 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Deep Cut",
+  description: "A daily trivia game where rare answers score more.",
+};
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14110f" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <main className="shell">{children}</main>
+      </body>
+    </html>
+  );
+}
