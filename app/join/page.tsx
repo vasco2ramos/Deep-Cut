@@ -4,8 +4,9 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Confetti, CountUp, RarityMeter, TimerRing, Vinyl, WordReveal, tierColor } from "@/components/anim";
+import { Confetti, CountUp, RarityMeter, TimerRing, WordReveal, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
+import { LogoMark } from "@/components/Logo";
 import { getLang, party, setLang as saveLang } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
@@ -73,7 +74,7 @@ function Join() {
         <Link href="/" className="muted small">← {t.home}</Link>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <Vinyl size={48} />
+        <LogoMark size={48} animate />
         <h2>{t.partyJoin}</h2>
       </div>
       <label className="small muted">{t.roomCode}</label>
@@ -161,7 +162,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
             <div className="panel" style={{ alignItems: "center", textAlign: "center", padding: 28, gap: 18 }}>
               <TimerRing deadline={deadline} total={r.timer_s} size={72} />
               <p style={{ fontSize: 22, fontWeight: 700 }}>{t.lockedIn(r.me?.input || "—")}</p>
-              <Vinyl size={56} />
+              <Bob><LogoMark size={56} /></Bob>
               <p className="muted">{t.lookAtTv}</p>
             </div>
           )}
@@ -183,7 +184,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
 function Waiting({ t }: { t: Dict }) {
   return (
     <div className="panel" style={{ alignItems: "center", textAlign: "center", padding: 36, gap: 18 }}>
-      <Vinyl size={120} />
+      <Bob><LogoMark size={110} /></Bob>
       <p style={{ fontSize: 22, fontWeight: 700 }}>{t.lookAtTv}</p>
       <p className="muted">{t.waitingPlayers}</p>
     </div>
@@ -295,5 +296,14 @@ function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/** Gentle floating motion for waiting screens. */
+function Bob({ children }: { children: React.ReactNode }) {
+  return (
+    <motion.div animate={{ y: [0, -8, 0], rotate: [0, -3, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}>
+      {children}
+    </motion.div>
   );
 }

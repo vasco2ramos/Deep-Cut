@@ -19,6 +19,8 @@
   },
   "homepage": "https://github.com/vasco2ramos/deep-cut#readme",
   "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
     "@supabase/supabase-js": "^2.120.1",
     "motion": "^15.0.3",
     "next": "^15.5.31",
