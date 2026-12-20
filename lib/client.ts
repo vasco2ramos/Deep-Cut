@@ -65,6 +65,7 @@ export type SubmitResult = {
   tier: number | null;
   points: number;
   deep_cut_example: string | null;
+  context: { tier_counts: number[]; total_answers: number; pick_share: number | null };
   state: PlayState;
 };
 
@@ -81,3 +82,48 @@ export const api = {
   submit: (play: string, idx: number, text: string) =>
     rpc<SubmitResult>("dc_submit", { p_play: play, p_player: playerId(), p_idx: idx, p_text: text }),
 };
+
+// ---------- Party mode ----------
+
+export type RevealRow = {
+  nickname: string;
+  input: string;
+  matched: string | null;
+  tier: number | null;
+  points: number;
+  outcome: Result["outcome"];
+};
+
+export type RoomState = {
+  room: { code: string; status: "lobby" | "playing" | "finished"; lang: Lang; rounds_total: number };
+  players: { nickname: string; lang: Lang; score: number; me: boolean | null; answered: boolean }[];
+  round: null | {
+    id: string;
+    n: number;
+    revealed: boolean;
+    seconds_left: number;
+    timer_s: number;
+    prompt: string;
+    answered: number;
+    reveal?: RevealRow[];
+    deep_cut_example?: string | null;
+    me?: { answered: boolean; input?: string; matched?: string | null; tier?: number | null; points?: number; outcome?: Result["outcome"] };
+  };
+};
+
+export const party = {
+  create: (lang: Lang, rounds: number) =>
+    rpc<{ code: string; host_secret: string }>("dc_room_create", { p_lang: lang, p_rounds: rounds }),
+  join: (code: string, nickname: string, lang: Lang) =>
+    rpc<RoomState>("dc_room_join", { p_code: code, p_player: playerId(), p_nickname: nickname, p_lang: lang }),
+  state: (code: string, asPlayer: boolean) =>
+    rpc<RoomState>("dc_room_state", { p_code: code, p_player: asPlayer ? playerId() : null }),
+  startRound: (code: string, secret: string) => rpc<RoomState>("dc_room_start_round", { p_code: code, p_secret: secret }),
+  submit: (code: string, text: string) =>
+    rpc<RoomState>("dc_room_submit", { p_code: code, p_player: playerId(), p_text: text }),
+  reveal: (code: string, secret: string) => rpc<RoomState>("dc_room_reveal", { p_code: code, p_secret: secret }),
+};
+
+export function hostSecret(code: string, secret?: string) {
+  return store(`dc.host.${code}`, secret);
+}

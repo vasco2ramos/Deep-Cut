@@ -39,6 +39,31 @@ type Dict = {
   tiers: string[];
   error: string;
   retry: string;
+  rarityCaption: (n: number, total: number) => string;
+  partyHost: string;
+  partyJoin: string;
+  hostIntro: string;
+  rounds: string;
+  createRoom: string;
+  joinAt: string;
+  waitingPlayers: string;
+  startGame: string;
+  round: (n: number, total: number) => string;
+  answered: (a: number, n: number) => string;
+  revealNow: string;
+  nextRound: (s: number) => string;
+  finalScores: string;
+  newGame: string;
+  duplicate: string;
+  nobodySaid: (name: string) => string;
+  yourName: string;
+  roomCode: string;
+  join: string;
+  lookAtTv: string;
+  lockedIn: (x: string) => string;
+  roomNotFound: string;
+  youPlaced: (rank: number, n: number) => string;
+  scores: string;
 };
 
 export const T: Record<Lang, Dict> = {
@@ -46,7 +71,7 @@ export const T: Record<Lang, Dict> = {
     tagline: "Every answer counts. The rare ones count more.",
     playDaily: "Play today's 7",
     party: "Party mode (TV)",
-    comingSoon: "coming soon",
+    comingSoon: "TV + phones",
     language: "Language",
     howItWorks: "How it works",
     rules: [
@@ -75,12 +100,37 @@ export const T: Record<Lang, Dict> = {
     tiers: ["Chart Topper", "Radio Hit", "Album Track", "B-Side", "Deep Cut"],
     error: "Something went wrong.",
     retry: "Try again",
+    rarityCaption: (n, total) => `${n} of ${total} accepted answers are in this tier`,
+    partyHost: "Host on this screen (TV)",
+    partyJoin: "Join a game",
+    hostIntro: "Put this screen on the TV. Everyone joins from their phone and answers in their own language.",
+    rounds: "Rounds",
+    createRoom: "Create room",
+    joinAt: "Join on your phone",
+    waitingPlayers: "Waiting for players…",
+    startGame: "Start game",
+    round: (n, total) => `Round ${n} of ${total}`,
+    answered: (a, n) => `${a} of ${n} answered`,
+    revealNow: "Reveal now",
+    nextRound: (s) => `Next round in ${s}s`,
+    finalScores: "Final scores",
+    newGame: "New game",
+    duplicate: "Duplicate",
+    nobodySaid: (name) => `Nobody said: ${name}`,
+    yourName: "Your name",
+    roomCode: "Room code",
+    join: "Join",
+    lookAtTv: "Look at the TV",
+    lockedIn: (x) => `Locked in: ${x}`,
+    roomNotFound: "Room not found. Check the code on the TV.",
+    youPlaced: (rank, n) => `You placed ${rank} of ${n}`,
+    scores: "Scores",
   },
   pt: {
     tagline: "Todas as respostas contam. As raras contam mais.",
     playDaily: "Jogar os 7 de hoje",
     party: "Modo festa (TV)",
-    comingSoon: "em breve",
+    comingSoon: "TV + telemóveis",
     language: "Idioma",
     howItWorks: "Como funciona",
     rules: [
@@ -109,12 +159,37 @@ export const T: Record<Lang, Dict> = {
     tiers: ["Número 1", "Êxito da Rádio", "Faixa do Álbum", "Lado B", "Deep Cut"],
     error: "Algo correu mal.",
     retry: "Tentar outra vez",
+    rarityCaption: (n, total) => `${n} de ${total} respostas aceites estão neste nível`,
+    partyHost: "Organizar neste ecrã (TV)",
+    partyJoin: "Entrar num jogo",
+    hostIntro: "Põe este ecrã na TV. Todos entram pelo telemóvel e respondem na sua língua.",
+    rounds: "Rondas",
+    createRoom: "Criar sala",
+    joinAt: "Entra pelo telemóvel",
+    waitingPlayers: "À espera de jogadores…",
+    startGame: "Começar",
+    round: (n, total) => `Ronda ${n} de ${total}`,
+    answered: (a, n) => `${a} de ${n} responderam`,
+    revealNow: "Revelar já",
+    nextRound: (s) => `Próxima ronda em ${s}s`,
+    finalScores: "Pontuação final",
+    newGame: "Novo jogo",
+    duplicate: "Repetida",
+    nobodySaid: (name) => `Ninguém disse: ${name}`,
+    yourName: "O teu nome",
+    roomCode: "Código da sala",
+    join: "Entrar",
+    lookAtTv: "Olha para a TV",
+    lockedIn: (x) => `Resposta: ${x}`,
+    roomNotFound: "Sala não encontrada. Confirma o código na TV.",
+    youPlaced: (rank, n) => `Ficaste em ${rank}.º de ${n}`,
+    scores: "Pontuação",
   },
   it: {
     tagline: "Ogni risposta conta. Quelle rare contano di più.",
     playDaily: "Gioca i 7 di oggi",
     party: "Modalità festa (TV)",
-    comingSoon: "in arrivo",
+    comingSoon: "TV + telefoni",
     language: "Lingua",
     howItWorks: "Come funziona",
     rules: [
@@ -143,6 +218,31 @@ export const T: Record<Lang, Dict> = {
     tiers: ["Numero 1", "Hit Radiofonico", "Traccia dell'Album", "Lato B", "Deep Cut"],
     error: "Qualcosa è andato storto.",
     retry: "Riprova",
+    rarityCaption: (n, total) => `${n} su ${total} risposte accettate sono in questo livello`,
+    partyHost: "Ospita su questo schermo (TV)",
+    partyJoin: "Entra in una partita",
+    hostIntro: "Metti questo schermo sulla TV. Tutti entrano dal telefono e rispondono nella propria lingua.",
+    rounds: "Round",
+    createRoom: "Crea stanza",
+    joinAt: "Entra dal telefono",
+    waitingPlayers: "In attesa dei giocatori…",
+    startGame: "Inizia",
+    round: (n, total) => `Round ${n} di ${total}`,
+    answered: (a, n) => `${a} su ${n} hanno risposto`,
+    revealNow: "Rivela ora",
+    nextRound: (s) => `Prossimo round tra ${s}s`,
+    finalScores: "Classifica finale",
+    newGame: "Nuova partita",
+    duplicate: "Doppione",
+    nobodySaid: (name) => `Nessuno ha detto: ${name}`,
+    yourName: "Il tuo nome",
+    roomCode: "Codice stanza",
+    join: "Entra",
+    lookAtTv: "Guarda la TV",
+    lockedIn: (x) => `Risposta: ${x}`,
+    roomNotFound: "Stanza non trovata. Controlla il codice sulla TV.",
+    youPlaced: (rank, n) => `Sei arrivato ${rank}° su ${n}`,
+    scores: "Punteggi",
   },
 };
 
