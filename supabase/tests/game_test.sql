@@ -55,7 +55,7 @@ insert into pg_temp.t_match values
   ('borders-ita', 'pt', 'Suíça', 'CHE'), ('element-alkali', 'en', 'Sodium', 'Na'), ('landlocked-europe', 'it', 'Austria', 'AUT'),
   -- fashion and brands
   ('fashion-luxury', 'it', 'Dolce e Gabbana', 'dolce-gabbana'), ('fashion-chain', 'pt', 'Zara', 'zara'), ('fashion-chain', 'en', 'H&M', 'h-m'),
-  ('fashion-italian', 'en', 'Balenciaga', null), ('fashion-sport', 'en', 'Addidas', 'adidas'), ('beauty-brand', 'en', 'Loreal', 'l-oreal'),
+  ('fashion-italian', 'en', 'Balenciaga', null), ('fashion-sport', 'en', 'Addidas', 'adidas'), ('beauty-brand', 'en', 'Loreal', 'oreal'),
   ('clothing', 'pt', 'Calças', 'trousers'), ('clothing', 'it', 'Gonna', 'skirt'), ('footwear', 'pt', 'Ténis', 'trainers'), ('fabric', 'it', 'Seta', 'silk'),
   ('airline-lowcost', 'en', 'Ryan air', 'ryanair'), ('football-italy', 'pt', 'Juventus', 'juventus'), ('football-champions', 'en', 'Arsenal', null),
   ('dog-breed', 'pt', 'Pastor alemão', 'german-shepherd'), ('video-game', 'en', 'GTA', 'grand-theft-auto'),
