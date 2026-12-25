@@ -72,6 +72,7 @@ type Dict = {
   categories: Record<string, string>;
   km: (n: number) => string;
   traveled: (n: number, max: number) => string;
+  ways: string[]; // what each rarity looks like on the TV map
   startLabel: string;
   finish: string;
   shortcut: string;
@@ -162,6 +163,7 @@ export const T: Record<Lang, Dict> = {
     categories: { geography: "Countries", capitals: "Capitals", places: "Places", nature: "Nature", food: "Food", arts: "Arts", myth: "Myths", science: "Science", sport: "Sport", languages: "Languages", fashion: "Fashion", brands: "Brands" },
     km: (n) => `${n} km`,
     traveled: (n, max) => `${n} of ${max} km`,
+    ways: ["Slow and steady on the main road", "Trotting down the country lane", "A trail through the trees!", "Someone found a bridge!", "Deep cut! A tunnel through the woods"],
     startLabel: "Home",
     finish: "Grandma's",
     shortcut: "Shortcut!",
@@ -256,6 +258,7 @@ export const T: Record<Lang, Dict> = {
     categories: { geography: "Países", capitals: "Capitais", places: "Lugares", nature: "Natureza", food: "Comida", arts: "Artes", myth: "Mitos", science: "Ciência", sport: "Desporto", languages: "Línguas", fashion: "Moda", brands: "Marcas" },
     km: (n) => `${n} km`,
     traveled: (n, max) => `${n} de ${max} km`,
+    ways: ["Devagar e sempre pela estrada", "A trote pelo caminho rural", "Um trilho entre as árvores!", "Alguém encontrou uma ponte!", "Deep cut! Um túnel pelo bosque"],
     startLabel: "Casa",
     finish: "Avó",
     shortcut: "Atalho!",
@@ -350,6 +353,7 @@ export const T: Record<Lang, Dict> = {
     categories: { geography: "Paesi", capitals: "Capitali", places: "Luoghi", nature: "Natura", food: "Cibo", arts: "Arti", myth: "Miti", science: "Scienza", sport: "Sport", languages: "Lingue", fashion: "Moda", brands: "Marchi" },
     km: (n) => `${n} km`,
     traveled: (n, max) => `${n} di ${max} km`,
+    ways: ["Piano piano sulla strada maestra", "Al trotto sul viottolo", "Un sentiero tra gli alberi!", "Qualcuno ha trovato un ponte!", "Deep cut! Un tunnel nel bosco"],
     startLabel: "Casa",
     finish: "Nonna",
     shortcut: "Scorciatoia!",

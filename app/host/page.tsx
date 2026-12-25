@@ -8,7 +8,7 @@ import { Confetti, CountUp, TimerRing, WordReveal, tierColor } from "@/component
 import { RouteSign } from "@/components/icons";
 import { Logo } from "@/components/Logo";
 import { DeepCutMoment } from "@/components/DeepCutMoment";
-import { Forest, forestDuration, type Climber } from "@/components/Forest";
+import { LegTitle, Ranks, Woods, goalOf, useLeg, woodsDuration, type Walker } from "@/components/Woods";
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
 import { OwlChecking, TvSecondLook, secondLookTime } from "@/components/SecondLook";
@@ -195,8 +195,8 @@ const fade = {
   exit: { opacity: 0, y: -20, transition: { duration: 0.25 } },
 };
 
-/** Trees from room state. Km before this round = score minus what the round gave. */
-function climbersOf(state: RoomState, revealed: boolean): Climber[] {
+/** Travellers from room state. Km before this round = score minus what the round gave. */
+function walkersOf(state: RoomState, revealed: boolean): Walker[] {
   const cast = castOf(state.players);
   const rows = new Map((state.round?.reveal ?? []).map((r) => [r.nickname, r]));
   return [...state.players]
@@ -299,7 +299,7 @@ function Kick({ t, name, onKick, style }: { t: Dict; name: string; onKick: (nick
   );
 }
 
-const critterProps = (c: { critter: Climber["critter"]; color: string }) => ({ kind: c.critter, color: c.color });
+const critterProps = (c: { critter: Walker["critter"]; color: string }) => ({ kind: c.critter, color: c.color });
 
 function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: RoomState; deadline: number; onKick: (nickname: string) => void; onEnd: () => void }) {
   const r = state.round!;
@@ -343,8 +343,8 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
       </div>
       {/* With more players the names above need the room */}
       {!crowd && (
-        <div className="forest" style={{ width: "100%", maxWidth: 1300 }}>
-          <Forest all={climbersOf(state, false)} animate={false} height={330} label={t.scores} />
+        <div className="woods" style={{ width: "100%", maxWidth: 950 }}>
+          <Woods all={walkersOf(state, false)} goal={goalOf(walkersOf(state, false), state.room.rounds_total, false)} animate={false} labels={{ start: t.startLabel, finish: t.finish }} />
         </div>
       )}
     </div>
@@ -409,20 +409,20 @@ const MOMENT_MS = 2900;
 
 /**
  * Answers one at a time (lowest score first). A deep cut stops everything for a
- * full-screen moment. Then the forest: every tree grows by its points and finds its new place.
+ * full-screen moment. Then the woods: everyone travels on, by road or by whatever shortcut they found.
  */
 function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: boolean; onNext: () => Promise<boolean> }) {
   const rows = [...(state.round!.reveal ?? [])].reverse();
   const [shown, setShown] = useState(0);
   const [moment, setMoment] = useState<RevealRow | null>(null);
-  const [stage, setStage] = useState<"answers" | "forest">("answers");
+  const [stage, setStage] = useState<"answers" | "woods">("answers");
   const [burst, setBurst] = useState(0);
 
   useEffect(() => {
     if (stage !== "answers") return;
     const afterDeep = isDeep(rows[shown - 1]);
     if (shown >= rows.length) {
-      const id = setTimeout(() => setStage("forest"), afterDeep ? MOMENT_MS + 1200 : 2600);
+      const id = setTimeout(() => setStage("woods"), afterDeep ? MOMENT_MS + 1200 : 2600);
       return () => clearTimeout(id);
     }
     // Big groups go faster, so the reveal never drags.
@@ -446,12 +446,14 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
     return () => clearTimeout(id);
   }, [moment]);
 
-  const climbers = climbersOf(state, true);
-  const duration = forestDuration(climbers);
-  const star = moment && climbers.find((r) => r.nickname === moment.nickname);
+  const walkers = walkersOf(state, true);
+  const goal = goalOf(walkers, state.room.rounds_total, last);
+  const duration = woodsDuration(walkers, goal);
+  const { leg, done } = useLeg(walkers, goal, stage === "woods");
+  const star = moment && walkers.find((r) => r.nickname === moment.nickname);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <DeepCutMoment show={!!moment} name={moment?.nickname ?? ""} answer={moment?.matched ?? moment?.input ?? ""} label={t.tiers[4]} critter={star?.critter} color={star?.color} />
       {stage === "answers" && <h2 className="tv-prompt" style={{ fontSize: 38 }}>{state.round!.prompt}</h2>}
 
@@ -472,21 +474,22 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
         <>
           {burst > 0 && <Confetti key={burst} count={40} spread={900} />}
           <div className="row">
-            <h2 style={{ fontSize: 38 }}>{last ? t.finalScores : t.scores}</h2>
+            <LegTitle leg={leg} idle={last ? t.finalScores : t.scores} ways={t.ways} />
             <NextButton seconds={Math.ceil(duration) + (last ? 5 : 7)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
           </div>
-          <div className="forest">
-            <Forest
-              all={climbers}
-              label={t.scores}
-              onGrow={() => sound?.whoosh()}
-              onDeep={() => {
-                sound?.land(true);
-                setBurst((n) => n + 1);
+          <div className="woods">
+            <Woods
+              all={walkers}
+              goal={goal}
+              labels={{ start: t.startLabel, finish: t.finish }}
+              onSetOff={(tier) => tier >= 3 && sound?.whoosh()}
+              onArrive={(tier) => {
+                sound?.land(tier === 5);
+                if (tier === 5) setBurst((n) => n + 1);
               }}
-              onShuffle={() => sound?.land()}
             />
           </div>
+          <Ranks all={walkers} done={done} />
         </>
       )}
     </div>

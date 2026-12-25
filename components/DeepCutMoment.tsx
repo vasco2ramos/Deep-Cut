@@ -65,7 +65,7 @@ export function DeepCutMoment({ show, name, answer, label, critter, color }: { s
           <div style={{ position: "relative", textAlign: "center", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
               {critter && (
-                <motion.div initial={{ x: -300, y: 80, rotate: -30 }} animate={{ x: 0, y: [80, -60, 0], rotate: 0 }} transition={{ delay: 0.2, duration: 0.8, ease: "easeOut" }}>
+                <motion.div initial={{ x: -900 }} animate={{ x: 0, y: [0, -6, 0, -6, 0, -6, 0] }} transition={{ delay: 0.2, duration: 0.8, ease: "easeOut" }}>
                   <div style={{ background: "#fffaf0", borderRadius: "50%", padding: 18, boxShadow: "0 0 0 6px var(--t5)" }}>
                     <Critter kind={critter} color={color ?? "#d23c2f"} size={150} />
                   </div>
