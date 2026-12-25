@@ -84,6 +84,7 @@ type Dict = {
   award: Record<"deep" | "shortcuts" | "steady" | "herd" | "lost", { title: string; line: (n: number) => string }>;
   bestAnswer: string;
   playAgain: string;
+  owl: { checking: string; title: string; counts: string; same: string };
   pickAnimal: string;
   skipWait: string;
   remove: (name: string) => string;
@@ -179,6 +180,7 @@ export const T: Record<Lang, Dict> = {
     },
     bestAnswer: "Best answer",
     playAgain: "Play again",
+    owl: { checking: "The owl is checking the answers we didn't know…", title: "The owl took a second look", counts: "It counts!", same: "Right, but someone else said it too" },
     pickAnimal: "Pick your animal",
     skipWait: "Don't wait, reveal now",
     remove: (n) => `Remove ${n}`,
@@ -272,6 +274,7 @@ export const T: Record<Lang, Dict> = {
     },
     bestAnswer: "Melhor resposta",
     playAgain: "Jogar outra vez",
+    owl: { checking: "A coruja está a verificar as respostas que não conhecíamos…", title: "A coruja reviu as respostas", counts: "Conta!", same: "Certo, mas alguém disse o mesmo" },
     pickAnimal: "Escolhe o teu animal",
     skipWait: "Não esperar, revelar já",
     remove: (n) => `Remover ${n}`,
@@ -365,6 +368,7 @@ export const T: Record<Lang, Dict> = {
     },
     bestAnswer: "Risposta migliore",
     playAgain: "Gioca ancora",
+    owl: { checking: "Il gufo controlla le risposte che non conoscevamo…", title: "Il gufo ha ricontrollato", counts: "Vale!", same: "Giusto, ma l'ha detto anche qualcun altro" },
     pickAnimal: "Scegli il tuo animale",
     skipWait: "Non aspettare, rivela ora",
     remove: (n) => `Rimuovi ${n}`,

@@ -283,6 +283,44 @@ begin
   perform public.dc_room_submit(v_code, q, 'y');
   perform pg_temp.check((public.dc_room_reveal(v_code, secret)->'round'->>'revealed')::boolean, 'the round ends without waiting for a removed player');
 
+  -- The referee, with verdicts written by hand (the AI call itself isn't tested here)
+  room := public.dc_room_create('en', 1);
+  v_code := room->>'code'; secret := (room->>'host_secret')::uuid;
+  perform public.dc_room_join(v_code, p, 'Ana', 'pt');
+  perform public.dc_room_join(v_code, q, 'Bruno', 'it');
+  perform public.dc_room_join(v_code, '00000000-0000-4000-8000-00000000cccc', 'Carl', 'en');
+  perform public.dc_room_start_round(v_code, secret);
+  select id into pid from public.prompts where slug = 'cheese';
+  update public.room_rounds set prompt_id = pid where room_id = (select id from public.rooms where code = v_code);
+  perform public.dc_room_submit(v_code, p, 'queijo de nisa');
+  perform public.dc_room_submit(v_code, q, 'Nisa Cheese');
+  perform public.dc_room_submit(v_code, '00000000-0000-4000-8000-00000000cccc', 'xqzwv');
+  perform pg_temp.check(public.dc_review_pending(v_code, null) = '[]'::jsonb, 'nothing to review before the end');
+  perform public.dc_room_reveal(v_code, secret);
+  perform pg_temp.check(jsonb_array_length(public.dc_review_pending(v_code, null)) = 3, 'rejected answers go to the referee');
+  perform public.dc_review_store(jsonb_build_array(
+    jsonb_build_object('prompt_id', pid, 'answer', 'queijo de nisa', 'ok', true, 'en', 'Nisa', 'pt', 'Queijo de Nisa', 'it', 'Nisa', 'rarity', 5),
+    jsonb_build_object('prompt_id', pid, 'answer', 'xqzwv', 'ok', false)));
+  perform pg_temp.check(public.dc_review_score(v_code, null) = 1, 'accepted answer is paid');
+  perform pg_temp.check(public.dc_review_score(v_code, null) = 0, 'and only once');
+  perform pg_temp.check((select (e->>'score')::int from jsonb_array_elements(public.dc_room_summary(v_code)) e where e->>'nickname' = 'Ana') = 100, 'score is fixed');
+  perform pg_temp.check(jsonb_array_length(public.dc_review_pending(v_code, null)) = 1, 'verdicts are remembered');
+  perform public.dc_review_store(jsonb_build_array(jsonb_build_object('prompt_id', pid, 'answer', 'Nisa Cheese', 'ok', true, 'en', 'Nisa', 'pt', 'Nisa', 'it', 'Nisa', 'rarity', 2)));
+  perform public.dc_review_score(v_code, null);
+  perform pg_temp.check((select count(distinct answer_key) from public.answer_reviews where prompt_id = pid and ok and raw_text ilike '%nisa%') = 1, 'two spellings are one answer');
+  perform pg_temp.check((select e->>'outcome' from jsonb_array_elements(public.dc_second_look(v_code)) e where e->>'nickname' = 'Bruno') = 'duplicate', 'same accepted answer is a duplicate');
+  perform public.dc_build_list_prompts();
+  select a.key into got from public.dc_match(pid, 'en', 'Nisa') x join public.answers a on a.id = x.answer_id;
+  perform pg_temp.check(got = 'ai-nisa', 'accepted answers survive a rebuild');
+  perform pg_temp.check((select t.tier from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and a.key = 'ai-nisa' and t.lang = 'en') = 5, 'with their rarity');
+  -- closed lists take spellings, not new entries
+  select id into pid from public.prompts where slug = 'country-oceania';
+  perform public.dc_review_store(jsonb_build_array(
+    jsonb_build_object('prompt_id', pid, 'answer', 'new caledonia', 'ok', true, 'en', 'New Caledonia', 'rarity', 4),
+    jsonb_build_object('prompt_id', pid, 'answer', 'kiwi land', 'ok', true, 'en', 'New Zealand', 'rarity', 4)));
+  perform pg_temp.check(not (select ok from public.answer_reviews where prompt_id = pid and norm = 'new caledonia'), 'closed list refuses a new entry');
+  perform pg_temp.check((select answer_key from public.answer_reviews where prompt_id = pid and norm = 'kiwi land') = 'NZL', 'closed list accepts another name');
+
   -- 7. Security: clients cannot read answers or call internal functions
   set local role anon;
   perform pg_temp.check((select count(*) from public.answers) = 0, 'anon sees no answers');
@@ -293,6 +331,18 @@ begin
   exception when insufficient_privilege then denied := true;
   end;
   perform pg_temp.check(denied, 'anon cannot call dc_match');
+  denied := false;
+  begin
+    perform public.dc_review_store('[]'::jsonb);
+  exception when insufficient_privilege then denied := true;
+  end;
+  perform pg_temp.check(denied, 'anon cannot write verdicts');
+  denied := false;
+  begin
+    perform public.dc_review_score('ABCD', null);
+  exception when insufficient_privilege then denied := true;
+  end;
+  perform pg_temp.check(denied, 'anon cannot change scores');
   perform pg_temp.check((public.dc_start_random(q, 'en')->>'total')::int = 7, 'anon can start a random trip');
   reset role;
 

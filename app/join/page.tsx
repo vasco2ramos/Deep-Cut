@@ -8,7 +8,8 @@ import { AnswerForm } from "@/components/AnswerForm";
 import { Confetti, CountUp, RarityMeter, TimerRing, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
 import { LogoMark } from "@/components/Logo";
-import { getLang, party, setLang as saveLang, type PlayerSummary } from "@/lib/client";
+import { SecondLookPanel } from "@/components/SecondLook";
+import { getLang, party, seeSecondLook, setLang as saveLang, type PlayerSummary, type SecondLook } from "@/lib/client";
 import { CRITTERS, CRITTER_NAMES, Critter } from "@/components/Critters";
 import { PhoneFinale } from "@/components/Finale";
 import { PLAYER_COLORS, castOf, type Cast } from "@/lib/cast";
@@ -265,12 +266,15 @@ function AnimalPicker({ t, lang, players, onPick }: { t: Dict; lang: Lang; playe
 
 function FinalView({ t, lang, code, me, cast }: { t: Dict; lang: Lang; code: string; me: string; cast: Cast }) {
   const [rows, setRows] = useState<PlayerSummary[] | null>(null);
+  const [look, setLook] = useState<SecondLook[]>([]);
   useEffect(() => {
     party.summary(code).then(setRows).catch(() => setRows([]));
-  }, [code]);
+    seeSecondLook({ code }).then((l) => setLook(l.filter((r) => r.nickname === me))).catch(() => {});
+  }, [code, me]);
   if (!rows) return <p className="muted">{t.loading}</p>;
   return (
     <>
+      <SecondLookPanel t={t} rows={look} />
       <PhoneFinale t={t} lang={lang} rows={rows} me={me} cast={cast} />
       <Link className="btn" href="/">{t.home}</Link>
     </>

@@ -89,6 +89,38 @@ export const api = {
     rpc<SubmitResult>("dc_submit", { p_play: play, p_player: playerId(), p_idx: idx, p_text: text }),
 };
 
+/** An answer the referee accepted after the game. */
+export type SecondLook = {
+  nickname: string | null;
+  input: string;
+  answer: string;
+  tier: number;
+  points: number;
+  outcome: "scored" | "duplicate";
+};
+
+/**
+ * End of a game: the referee checks the answers that weren't on the lists and
+ * fixes the scores. Never fails the game: if it can't answer in time, nothing changes.
+ */
+export async function secondLook(game: { code: string } | { play: string }, waitMs = 12000): Promise<SecondLook[]> {
+  try {
+    await fetch("/api/referee", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(game),
+      signal: AbortSignal.timeout(waitMs),
+    });
+  } catch {
+    /* no referee this time */
+  }
+  return seeSecondLook(game).catch(() => []);
+}
+
+/** What the referee changed, without asking it again. */
+export const seeSecondLook = (game: { code: string } | { play: string }) =>
+  rpc<SecondLook[]>("dc_second_look", "code" in game ? { p_code: game.code } : { p_play: game.play, p_player: playerId() });
+
 // ---------- Party mode ----------
 
 export type RevealRow = {
