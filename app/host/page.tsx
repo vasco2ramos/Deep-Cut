@@ -3,12 +3,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Confetti, CountUp, TimerRing, WordReveal, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
 import { Logo } from "@/components/Logo";
 import { DeepCutMoment } from "@/components/DeepCutMoment";
-import { LegTitle, Ranks, Woods, goalOf, useLeg, woodsDuration, type Walker } from "@/components/Woods";
+import { LegTitle, Ranks, Woods, goalOf, journey, useLeg, type Built, type Walker } from "@/components/Woods";
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
 import { OwlChecking, TvSecondLook, secondLookTime } from "@/components/SecondLook";
@@ -214,6 +214,42 @@ function walkersOf(state: RoomState, revealed: boolean): Walker[] {
     });
 }
 
+// Bridges and tunnels stay in the forest all game. Only this screen draws them, so only it remembers them.
+const builtKey = (code: string) => `dc.built.${code}`;
+
+function builtByRound(code: string): Record<number, Built[]> {
+  try {
+    return JSON.parse(sessionStorage.getItem(builtKey(code)) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+function builtBefore(code: string, round: number): Built[] {
+  const all = builtByRound(code);
+  return Array.from({ length: round - 1 }, (_, i) => all[i + 1] ?? []).flat();
+}
+
+function rememberBuilt(code: string, round: number, built: Built[]) {
+  try {
+    sessionStorage.setItem(builtKey(code), JSON.stringify({ ...builtByRound(code), [round]: built }));
+  } catch {
+    /* the map just starts clean after a reload */
+  }
+}
+
+/** Someone new in front, or home at last. */
+function headline(t: Dict, all: Walker[], winners: string[]) {
+  if (winners.length) return t.madeItHome(winners.join(" & "));
+  const best = (km: (w: Walker) => number) => {
+    const top = Math.max(...all.map(km));
+    return top > 0 ? all.filter((w) => km(w) === top).map((w) => w.nickname) : [];
+  };
+  const before = best((w) => w.from);
+  const now = best((w) => w.to);
+  return before.length && now.length === 1 && !before.includes(now[0]) ? t.takesTheLead(now[0]) : null;
+}
+
 /** TV screens are drawn for 1600 x 900 and scaled to fit whatever the TV reports. */
 function useTvScale() {
   const [scale, setScale] = useState(1);
@@ -344,7 +380,7 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
       {/* With more players the names above need the room */}
       {!crowd && (
         <div className="woods" style={{ width: "100%", maxWidth: 950 }}>
-          <Woods all={walkersOf(state, false)} goal={goalOf(walkersOf(state, false), state.room.rounds_total, false)} animate={false} labels={{ start: t.startLabel, finish: t.finish }} />
+          <Woods all={walkersOf(state, false)} goal={goalOf(walkersOf(state, false), state.room.rounds_total)} past={builtBefore(state.room.code, r.n)} labels={{ start: t.startLabel, finish: t.finish }} />
         </div>
       )}
     </div>
@@ -447,9 +483,15 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
   }, [moment]);
 
   const walkers = walkersOf(state, true);
-  const goal = goalOf(walkers, state.room.rounds_total, last);
-  const duration = woodsDuration(walkers, goal);
-  const { leg, done } = useLeg(walkers, goal, stage === "woods");
+  const goal = goalOf(walkers, state.room.rounds_total);
+  const past = useMemo(() => builtBefore(state.room.code, state.round!.n), [state.room.code, state.round]);
+  const trip = journey(walkers, goal, past, last);
+  const { leg, arrived, done } = useLeg(trip, stage === "woods");
+  useEffect(() => {
+    if (stage === "woods") rememberBuilt(state.room.code, state.round!.n, trip.built.slice(past.length));
+    // Once per round, when the map comes up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
   const star = moment && walkers.find((r) => r.nickname === moment.nickname);
 
   return (
@@ -474,13 +516,15 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
         <>
           {burst > 0 && <Confetti key={burst} count={40} spread={900} />}
           <div className="row">
-            <LegTitle leg={leg} idle={last ? t.finalScores : t.scores} ways={t.ways} />
-            <NextButton seconds={Math.ceil(duration) + (last ? 5 : 7)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
+            <LegTitle leg={leg} idle={(arrived && headline(t, walkers, trip.winners)) || (last ? t.finalScores : t.scores)} ways={t.ways} />
+            <NextButton seconds={Math.ceil(trip.end) + (last ? 5 : 7)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
           </div>
           <div className="woods">
             <Woods
               all={walkers}
               goal={goal}
+              past={past}
+              trip={trip}
               labels={{ start: t.startLabel, finish: t.finish }}
               onSetOff={(tier) => tier >= 3 && sound?.whoosh()}
               onArrive={(tier) => {

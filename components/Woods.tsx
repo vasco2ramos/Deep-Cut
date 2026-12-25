@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { CountUp, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
-import { CottageG, Critter, CritterG, HutG, MushroomG, TreeG, type CritterKind } from "@/components/Critters";
+import { Behind, Front, GrandmasCottage, H, INK, Land, Middle, StumpHouse, W, ground, ridge } from "@/components/ForestArt";
+import { Critter, CritterG, type CritterKind } from "@/components/Critters";
 import { rnd } from "@/lib/rnd";
 
 export type Walker = {
@@ -19,110 +20,65 @@ export type Walker = {
 
 type P = { x: number; y: number };
 
-// ---- The map: one road, snaking up and down through the woods from home to Grandma's ----
+/** A bridge or tunnel somebody made. They stay in the forest until the game ends. */
+export type Built = { tier: 4 | 5; x0: number; x1: number; depth: 0 | 1; color: string };
 
-const W = 1480;
-const H = 590;
-const LEGS = 9;
-const GAP = 145;
-const X0 = 140;
-const TOP = 142;
-const BOTTOM = 532;
-const R = GAP / 2;
-const BEND = Math.PI * R;
-const STRAIGHT = BOTTOM - TOP - 2 * R;
-const LENGTH = LEGS * STRAIGHT + (LEGS - 1) * BEND + 2 * R - 20;
-const YARD = 175; // the stretch by the hut where everyone waits at 0 km
-
-const INK = "#3b2a1e";
+// Kilometres run left to right on one fixed picture, so a place in the forest always means the same score.
+const X0 = 196; // 0 km, outside the stump house
+const X1 = 1268; // the goal, at Grandma's gate
+const DOOR = 1392;
+const DEPTHS = [512, 570]; // two layers of tunnels, so they needn't run into each other
+const N = 40;
 const FONT = { fontFamily: "Fredoka Variable, sans-serif" };
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-
-/** The point `d` along the road, moved `side` pixels off its middle. */
-function road(d: number, side = 0): P {
-  d = clamp(d, 0, LENGTH);
-  // The first leg starts R higher, by the hut; the last one runs on to the cottage.
-  const first = STRAIGHT + R - 10;
-  const bent = (x: number, y: number) => x + 8 * Math.sin((y + x) / 34) * clamp(Math.min(y - TOP - R, BOTTOM - R - y) / 50, 0, 1);
-  if (d < first) return { x: bent(X0, TOP + 10 + d) + side, y: TOP + 10 + d };
-  d -= first;
-  const leg = Math.min(LEGS - 2, Math.floor(d / (BEND + STRAIGHT)));
-  d -= leg * (BEND + STRAIGHT);
-  const down = leg % 2 === 0; // arriving at the bottom
-  const cx = X0 + leg * GAP + R;
-  if (d < BEND) {
-    const a = d / R;
-    const y0 = down ? BOTTOM - R : TOP + R;
-    const r = R + (down ? -side : side);
-    return { x: cx - r * Math.cos(a), y: y0 + (down ? 1 : -1) * r * Math.sin(a) };
-  }
-  d -= BEND;
-  const y = down ? BOTTOM - R - d : TOP + R + d;
-  return { x: bent(cx + R, y) + (down ? -side : side), y };
-}
-
+const steps = Array.from({ length: N + 1 }, (_, i) => i / N);
+const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const line = (pts: P[]) => pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("");
-const ROAD = Array.from({ length: 401 }, (_, i) => road((i / 400) * LENGTH));
-const ROAD_D = line(ROAD);
-
-/** Would a tree at (x, y) cover this point on the ground? */
-const covers = (t: { x: number; y: number; s: number }, p: P, half: number) => Math.abs(p.x - t.x) < 19 * t.s + half && p.y > t.y - 50 * t.s - half && p.y < t.y + 8 + half;
-
-// As thick as the road allows.
-const TREES = Array.from({ length: 15 }, (_, r) =>
-  Array.from({ length: 42 }, (_, k) => ({
-    x: 14 + k * 35.5 + (rnd(r * 50 + k) - 0.5) * 22,
-    y: 48 + r * 38 + (rnd(r * 90 + k) - 0.5) * 22,
-    s: 0.62 + rnd(r * 31 + k) * 0.42,
-    kind: Math.floor(rnd(r * 7 + k * 3) * 5),
-  })),
-)
-  .flat()
-  .filter((t) => rnd(t.x + t.y) > 0.2)
-  .filter((t) => ROAD.every((p) => !covers(t, p, 25)))
-  .filter((t) => !(t.x < 118 && t.y > 70 && t.y < 262) && !(t.x > 1330 && t.y > 400))
-  .sort((a, b) => a.y - b.y);
 
 // ---- Who stands where ----
 
-type Spot = { d: number; side: number };
+type Spot = { x: number; side: number };
 
-/** Places animals by score, two abreast. Whoever is behind steps back a little rather than overlap. */
+const BACK = -11; // further from the viewer, so the name goes a line higher
+const isBack = (p: P) => p.y < ground(p.x);
+
+const tagWidth = (name: string, n: number) => name.length * (n > 8 ? 8.4 : 10) + 14;
+
+/** Places animals by score, two deep. Whoever is behind steps back a little rather than overlap. */
 function spots(all: Walker[], km: (w: Walker) => number, goal: number, s: number): Map<string, Spot> {
-  const px = (LENGTH - YARD - 10) / goal;
   const ahead = [Infinity, Infinity];
   let last = Infinity;
   const out = new Map<string, Spot>();
   for (const w of [...all].sort((a, b) => km(b) - km(a) || (a.nickname < b.nickname ? -1 : 1))) {
-    const want = Math.min(YARD + km(w) * px, last - 30 * s);
-    const room = Math.max(80 * s, tagWidth(w.nickname, all.length)) + 2;
+    const want = Math.min(X0 + (km(w) / goal) * (X1 - X0), last - (all.length > 6 ? 30 : 44) * s);
+    const room = Math.max(62 * s, tagWidth(w.nickname, all.length)) + 2;
     const free = [0, 1].map((l) => Math.min(want, ahead[l] - room));
-    const lane = free[0] >= free[1] ? 0 : 1;
+    const lane = free[1] >= free[0] ? 1 : 0;
     ahead[lane] = last = free[lane];
-    out.set(w.nickname, { d: free[lane], side: lane ? 17 : -17 });
+    out.set(w.nickname, { x: free[lane], side: lane ? 9 : BACK });
   }
-  // A big group at the start squeezes together outside the hut.
-  const back = Math.min(...[...out.values()].map((p) => p.d));
-  if (back < 12) for (const p of out.values()) if (p.d < YARD + 1) p.d = YARD - ((YARD - p.d) * (YARD - 12)) / (YARD - back);
+  // A big group at the start squeezes together outside the house.
+  const back = Math.min(...[...out.values()].map((p) => p.x));
+  if (back < 120) for (const p of out.values()) if (p.x < X0 + 1) p.x = X0 - ((X0 - p.x) * (X0 - 120)) / (X0 - back);
   return out;
 }
 
-const tagWidth = (name: string, n: number) => name.length * (n > 8 ? 8.4 : 10) + 14;
-const feet = (p: Spot): P => road(p.d, p.side);
+const feet = (p: Spot): P => ({ x: p.x, y: ground(p.x) + p.side });
 
 // ---- How they get there ----
 
-const LEAD = [0, 0, 0, 0.35, 0.6, 0.5]; // time to discover the shortcut before setting off
-const RUN = [0.7, 1.9, 1.9, 1.3, 1.5, 1.5]; // the road winds, shortcuts go straight
+const LEAD = [0, 0, 0, 0.2, 0.8, 0.35]; // time to make the bridge or open the ground
+const RUN = [0.6, 1.5, 1.6, 1.5, 1.6, 1.7]; // about the same time for ever more distance
 
-type Trip = { w: Walker; tier: number; at: number; dur: number; pts: P[] };
+type Trip = { w: Walker; tier: number; at: number; dur: number; pts: P[]; depth: 0 | 1 };
 
 /** Everyone with the same kind of answer travels together; the rarest go last. */
-function plan(all: Walker[], goal: number, s: number) {
+function plan(all: Walker[], goal: number, past: Built[], last: boolean) {
+  const s = sizeFor(all.length);
   const before = spots(all, (w) => w.from, goal, s);
   const after = spots(all, (w) => w.to, goal, s);
   const trips: Trip[] = [];
   const legs: { tier: number; at: number; names: string[] }[] = [];
+  const built = [...past];
   let t = 0.7;
   for (let tier = 0; tier <= 5; tier++) {
     const group = all.filter((w) => (w.to > w.from ? w.tier ?? 1 : 0) === tier);
@@ -131,72 +87,91 @@ function plan(all: Walker[], goal: number, s: number) {
     group.forEach((w, k) => {
       const a = before.get(w.nickname)!;
       const b = after.get(w.nickname)!;
-      trips.push({ w, tier, at: t + LEAD[tier] + k * 0.16, dur: RUN[tier], pts: route(a, b, tier) });
+      const depth = tier === 5 ? depthFor(built, a.x, b.x) : 0;
+      if (tier === 4 || tier === 5) built.push({ tier, x0: a.x, x1: b.x, depth, color: w.color });
+      trips.push({ w, tier, at: t + LEAD[tier] + k * 0.16, dur: RUN[tier], depth, pts: route(a, b, tier, depth) });
     });
     t += LEAD[tier] + RUN[tier] + (group.length - 1) * 0.16 + (tier ? 0.45 : 0);
   }
-  return { trips, legs, end: t };
+  const best = Math.max(0, ...all.map((w) => w.to));
+  const winners = last && best > 0 ? all.filter((w) => w.to === best).map((w) => w.nickname) : [];
+  return { trips, legs, built, winners, homeAt: t, end: t + (winners.length ? 2.4 : 0) };
 }
 
-function route(a: Spot, b: Spot, tier: number): P[] {
-  const steps = Array.from({ length: 29 }, (_, i) => i / 28);
-  if (tier < 3 || b.d - a.d < 60) return steps.map((u) => road(a.d + (b.d - a.d) * u, a.side + (b.side - a.side) * u));
-  // Off the road, straight across the bends. Up or down one leg, it swings out into the trees instead.
-  const A = feet(a);
-  const B = feet(b);
-  const upright = B.x - A.x < 70;
-  const c = { x: (A.x + B.x) / 2 + (upright ? 130 : 0), y: (A.y + B.y) / 2 + (upright ? 0 : A.y > (TOP + BOTTOM) / 2 ? -34 : 34) };
+/** The layer with the least in the way. A tunnel between the same two places is simply used again. */
+function depthFor(built: Built[], x0: number, x1: number): 0 | 1 {
+  const dug = built.filter((b) => b.tier === 5);
+  const same = dug.find((b) => Math.abs(b.x0 - x0) < 45 && Math.abs(b.x1 - x1) < 45);
+  if (same) return same.depth;
+  const clash = ([0, 1] as const).map((d) => dug.filter((b) => b.depth === d).reduce((n, b) => n + Math.max(0, Math.min(b.x1, x1) - Math.max(b.x0, x0) + 30), 0));
+  return clash[1] < clash[0] ? 1 : 0;
+}
+
+/** The way through a tunnel or over a bridge, from road to road. */
+function via(tier: number, a: P, b: P, depth: 0 | 1): P[] {
+  const len = Math.max(1, b.x - a.x);
+  const ramp = Math.min(tier === 5 ? 0.36 : 0.32, (tier === 5 ? 96 : 88) / len);
+  const top = Math.min(...steps.map((u) => ground(a.x + len * u))) - 60;
   return steps.map((u) => {
-    const v = 1 - u;
-    return { x: v * v * A.x + 2 * v * u * c.x + u * u * B.x, y: v * v * A.y + 2 * v * u * c.y + u * u * B.y };
+    const x = a.x + len * u;
+    const mid = tier === 5 ? DEPTHS[depth] + 3 * Math.sin(x / 26) : tier === 4 ? top + 15 * Math.sin(Math.PI * u) : ridge(x) + 5;
+    const away = Math.min(smooth(u / ramp), smooth((1 - u) / ramp));
+    const near = u < 0.5 ? a.y + (ground(x) - ground(a.x)) : b.y + (ground(x) - ground(b.x));
+    return { x, y: near + (mid - near) * away };
   });
 }
 
-const sizeFor = (n: number) => (n > 8 ? 0.7 : n > 5 ? 0.8 : 0.9);
+function route(a: Spot, b: Spot, tier: number, depth: 0 | 1): P[] {
+  if (tier >= 3 && b.x - a.x > 50) return via(tier, feet(a), feet(b), depth);
+  return steps.map((u) => feet({ x: a.x + (b.x - a.x) * u, side: a.side + (b.side - a.side) * u }));
+}
 
-/** Kilometres from home to Grandma's: a strong game gets there. In the last round the winner always arrives. */
-export const goalOf = (all: Walker[], rounds: number, last: boolean) => {
-  const best = Math.max(0, ...all.map((w) => w.to));
-  return last && best > 0 ? Math.max(best, rounds * 20) : Math.max(rounds * 60, best);
-};
+const sizeFor = (n: number) => (n > 8 ? 0.72 : n > 5 ? 0.86 : 0.98);
 
-/** Seconds until everyone has arrived. */
-export const woodsDuration = (all: Walker[], goal: number) => plan(all, goal, sizeFor(all.length)).end;
+/** Kilometres from home to Grandma's. The same all game, unless someone is so good that they'd run past the house. */
+export const goalOf = (all: Walker[], rounds: number) => Math.max(rounds * 50, ...all.map((w) => w.to));
 
-/** Which kind of road is being travelled now, for the headline above the map. */
-export function useLeg(all: Walker[], goal: number, on: boolean) {
-  const [leg, setLeg] = useState<{ tier: number; names: string[] } | null>(null);
+export type Journey = ReturnType<typeof plan>;
+export const journey = plan;
+
+/** Which kind of way is being travelled now, for the headline above the map. */
+export function useLeg({ legs, homeAt, end }: Journey, on: boolean) {
+  const [leg, setLeg] = useState<Journey["legs"][number] | null>(null);
+  const [arrived, setArrived] = useState(false);
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!on) return;
-    const { legs, end } = plan(all, goal, sizeFor(all.length));
     const ids = legs.map((l) => setTimeout(() => setLeg(l), l.at * 1000));
     ids.push(setTimeout(() => {
       setLeg(null);
-      setDone(true);
-    }, end * 1000));
+      setArrived(true);
+    }, homeAt * 1000));
+    ids.push(setTimeout(() => setDone(true), end * 1000));
     return () => ids.forEach(clearTimeout);
     // Plays once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
-  return { leg, done };
+  return { leg, arrived, done };
 }
 
 /**
- * The shared woodland map. The commoner the answer, the more it keeps to the
- * winding road; rarer ones leave it: a trail through the trees, a bridge over
- * the stream, and for a deep cut a tunnel straight through the bends.
+ * The forest everyone travels through. The commoner the answer, the more it
+ * keeps to the road over the hills. Rarer ones find another way: the trail on
+ * the ridge behind, a rope bridge over the dips, or a tunnel underneath it all.
  */
-export function Woods({ all, goal, animate = true, labels, onSetOff, onArrive }: {
+export function Woods({ all, goal, past, trip, labels, onSetOff, onArrive }: {
   all: Walker[];
   goal: number;
-  animate?: boolean;
+  past: Built[];
+  trip?: Journey; // leave out to show everyone standing still
   labels: { start: string; finish: string };
   onSetOff?: (tier: number) => void;
   onArrive?: (tier: number) => void;
 }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const s = sizeFor(all.length);
-  const [{ trips }] = useState(() => (animate ? plan(all, goal, s) : { trips: [] as Trip[] }));
+  const [play] = useState(trip);
+  const trips = play?.trips ?? [];
   const [arrived, setArrived] = useState<Record<string, true>>({});
 
   useEffect(() => {
@@ -211,52 +186,51 @@ export function Woods({ all, goal, animate = true, labels, onSetOff, onArrive }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const resting = animate ? null : spots(all, (w) => w.to, goal, s);
-  const offRoad = trips.filter((t) => t.tier >= 3);
-  // Shortcuts need a clearing, or the trees would hide them.
-  const trees = TREES.filter((t) => offRoad.every((r) => r.pts.every((p) => !covers(t, r.tier === 5 ? { x: p.x, y: p.y - 20 } : p, r.tier === 5 ? 32 : 14))));
+  const resting = play ? null : spots(all, (w) => w.to, goal, s);
+  const bridges = trips.filter((t) => t.tier === 4 && isShortcut(t));
+  const tunnels = trips.filter((t) => t.tier === 5 && isShortcut(t));
+  // An old bridge makes room when a new one needs the same stretch.
+  const oldBridges = past.filter((b, i) => b.tier === 4 && ![...past.slice(i + 1).filter((o) => o.tier === 4), ...bridges.map((t) => ({ x0: t.pts[0].x, x1: t.pts[N].x }))].some((o) => o.x0 < b.x1 && o.x1 > b.x0));
+  const oldTunnels = past.filter((b) => b.tier === 5);
+  const wayOf = (b: Built) => via(b.tier, { x: b.x0, y: ground(b.x0) }, { x: b.x1, y: ground(b.x1) }, b.depth);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block" }} role="img" aria-label={all.map((w) => `${w.nickname} ${w.to} km`).join(", ")}>
-      <rect width={W} height={H} fill="#c3d797" />
-      {Array.from({ length: 30 }, (_, k) => (
-        <ellipse key={k} cx={rnd(k) * W} cy={rnd(k + 60) * H} rx={60 + rnd(k + 9) * 90} ry={16 + rnd(k + 4) * 22} fill={k % 2 ? "#b5cc86" : "#cfe0a8"} />
-      ))}
+    <svg viewBox={`0 6 ${W} ${H - 12}`} width="100%" style={{ display: "block" }} role="img" aria-label={all.map((w) => `${w.nickname} ${w.to} km`).join(", ")}>
+      <Behind id={id} />
+      {/* seen between the trunks while on the ridge */}
+      {trips.filter((t) => t.tier === 3 && isShortcut(t)).map((t) => <Traveller key={t.w.nickname} trip={t} s={s * 0.86} n={all.length} arrived={false} behind />)}
+      <Middle id={id} />
+      <StumpHouse x={64} y={ground(64) - 12} id={id} />
+      <GrandmasCottage x={DOOR} y={ground(DOOR) - 12} id={id} />
+      <Land id={id} />
+      <Board x={64} y={ground(64) + 48} text={labels.start} />
+      <Board x={DOOR} y={ground(DOOR) + 48} text={labels.finish} />
 
-      <path d={ROAD_D} fill="none" stroke="#a98a58" strokeWidth="58" strokeLinecap="round" />
-      <path d={ROAD_D} fill="none" stroke="#e3cb98" strokeWidth="51" strokeLinecap="round" />
-      <path d={ROAD_D} fill="none" stroke="#cfb279" strokeWidth="3" strokeDasharray="14 22" strokeLinecap="round" />
+      <Tunnels id={id} old={oldTunnels.map(wayOf)} now={tunnels} s={s} />
+      {oldTunnels.map((b, i) => <Flag key={i} x={b.x1} color={b.color} />)}
+      {oldBridges.map((b, i) => <RopeBridge key={i} pts={wayOf(b)} />)}
+      {oldBridges.map((b, i) => <Flag key={i} x={b.x1} color={b.color} />)}
+      {bridges.map((t) => <RopeBridge key={t.w.nickname} pts={t.pts} at={t.at - LEAD[4]} />)}
 
-      {offRoad.map((t) => <Shortcut key={t.w.nickname} trip={t} s={s} />)}
-
-      <HutG x={62} y={168} s={1.2} />
-      <Sign x={62} y={196} text={labels.start} />
-      <CottageG x={1398} y={520} s={1.45} />
-      <Sign x={1398} y={550} text={labels.finish} />
-
-      {trees.map((t, k) => <TreeG key={k} x={t.x} y={t.y} s={t.s} kind={t.kind} />)}
-      {Array.from({ length: 12 }, (_, k) => {
-        const p = road(((k + 0.6) / 12) * LENGTH);
-        return <MushroomG key={k} x={p.x + (k % 2 ? 36 : -36)} y={p.y} s={0.6} />;
-      })}
-
-      {/* this round's footprints, in each player's colour */}
-      {trips.filter((t) => t.tier > 0 && t.tier < 5).map((t) => <Tracks key={t.w.nickname} trip={t} />)}
-
-      {animate
-        ? [...trips].sort((a, b) => a.pts[28].y - b.pts[28].y).map((t) => <Traveller key={t.w.nickname} trip={t} s={s} n={all.length} arrived={!!arrived[t.w.nickname]} />)
+      {play
+        ? [...trips].sort((a, b) => a.pts[N].y - ground(a.pts[N].x) - (b.pts[N].y - ground(b.pts[N].x))).map((t) => (
+            <Traveller key={t.w.nickname} trip={t} s={s} n={all.length} arrived={!!arrived[t.w.nickname]} homeAt={play.winners.includes(t.w.nickname) ? play.homeAt : undefined} />
+          ))
         : all
             .map((w) => ({ w, spot: resting!.get(w.nickname)! }))
-            .sort((a, b) => feet(a.spot).y - feet(b.spot).y)
+            .sort((a, b) => a.spot.side - b.spot.side)
             .map(({ w, spot }, i) => (
               <motion.g key={w.nickname} initial={false} animate={feet(spot)}>
                 <Idle i={i}><Body w={w} s={s} /></Idle>
-                {(all.length <= 6 || w.to > 0) && <Tag name={w.nickname} s={s} n={all.length} />}
+                {(all.length <= 6 || w.to > 0) && <Tag name={w.nickname} s={s} n={all.length} high={spot.side < 0} />}
               </motion.g>
             ))}
+      <Front />
     </svg>
   );
 }
+
+const isShortcut = (t: Trip) => t.pts[N].x - t.pts[0].x > 50;
 
 const Body = ({ w, s }: { w: Walker; s: number }) => (
   <g transform={`translate(0 ${-26 * s})`}><CritterG kind={w.critter} color={w.color} scale={s} /></g>
@@ -268,63 +242,87 @@ const Idle = ({ i, children }: { i: number; children: React.ReactNode }) => (
   </motion.g>
 );
 
-function Tag({ name, s, n }: { name: string; s: number; n: number }) {
+function Tag({ name, s, n, high }: { name: string; s: number; n: number; high: boolean }) {
   const w = tagWidth(name, n);
   const big = n <= 8;
   return (
-    <g transform={`translate(0 ${-60 * s - 9})`}>
-      <rect x={-w / 2} y={big ? -11 : -9} width={w} height={big ? 22 : 18} rx={6} fill="#fffaf0" stroke={INK} strokeWidth="1.6" />
+    <g transform={`translate(0 ${-60 * s - (high ? (n <= 8 ? 32 : 27) : 9)})`}>
+      <rect x={-w / 2} y={big ? -11 : -9} width={w} height={big ? 22 : 18} rx={7} fill="#fffaf0" stroke={INK} strokeWidth="1.6" />
       <text y={big ? 5.5 : 5} textAnchor="middle" fontSize={big ? 17 : 14.5} fontWeight="700" fill="var(--text)" style={FONT} textLength={name.length > 3 ? w - 12 : undefined} lengthAdjust="spacingAndGlyphs">{name}</text>
     </g>
   );
 }
 
-const Sign = ({ x, y, text }: { x: number; y: number; text: string }) => (
-  <text x={x} y={y} textAnchor="middle" fontSize="19" fontWeight="700" fill="var(--text)" stroke="#eef3d9" strokeWidth="5" paintOrder="stroke" style={FONT}>{text}</text>
+/** A little wooden sign in the earth under each house. */
+function Board({ x, y, text }: { x: number; y: number; text: string }) {
+  const w = text.length * 10.5 + 26;
+  return (
+    <g transform={`translate(${x} ${y}) rotate(-2)`}>
+      <rect x={-w / 2} y={-15} width={w} height={29} rx={7} fill="#7a5233" />
+      <rect x={-w / 2 + 2.5} y={-12.5} width={w - 5} height={22} rx={5} fill="#c4935a" />
+      <text y={4.5} textAnchor="middle" fontSize="18" fontWeight="700" fill="#38241a" style={FONT}>{text}</text>
+    </g>
+  );
+}
+
+/** Marks who made an old shortcut, in their scarf colour. */
+const Flag = ({ x, color }: { x: number; color: string }) => (
+  <g transform={`translate(${x} ${ground(x) - 14})`}>
+    <path d="M0 6 V-28" stroke="#5a3d28" strokeWidth="3" strokeLinecap="round" />
+    <path d="M1 -28 Q10 -32 21 -25 Q13 -21 20 -14 Q10 -17 1 -13 Z" fill={color} />
+  </g>
 );
 
 /** Slow start and finish for the long runs, a steady plod on the road. */
 const pace = (tier: number, u: number) => (tier < 3 ? u : u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u));
+const unpace = (tier: number, p: number) => (tier < 3 ? p : p < 0.5 ? Math.sqrt(p / 2) : 1 - Math.sqrt((1 - p) / 2));
 
-function Traveller({ trip: { w, tier, at, dur, pts }, s, n, arrived }: { trip: Trip; s: number; n: number; arrived: boolean }) {
-  const last = pts.length - 1;
-  const steps = Array.from({ length: last + 1 }, (_, i) => {
-    const f = pace(tier, i / last) * last;
-    const k = Math.min(last - 1, Math.floor(f));
+function Traveller({ trip: { w, tier, at, dur, pts }, s, n, arrived, behind = false, homeAt }: { trip: Trip; s: number; n: number; arrived: boolean; behind?: boolean; homeAt?: number }) {
+  const path = steps.map((u) => {
+    const f = pace(tier, u) * N;
+    const k = Math.min(N - 1, Math.floor(f));
     return { x: pts[k].x + (pts[k + 1].x - pts[k].x) * (f - k), y: pts[k].y + (pts[k + 1].y - pts[k].y) * (f - k) };
   });
+  const end = pts[N];
   // Paws, not leaps: a few pixels up and down, quicker for the fast ones.
-  const strides = tier === 0 ? 2 : tier === 1 ? 5 : tier === 2 ? 7 : 9;
+  const strides = tier === 0 ? 1 : tier === 1 ? 4 : tier === 2 ? 7 : 9;
   const move = { delay: at, duration: dur, ease: "linear" as const };
-  const dig = tier === 5;
+  const rise = 82 * s + (isBack(end) ? 23 : 0);
+  const ridgeway = tier === 3 && end.x - pts[0].x > 50;
   const huddled = n > 6 && w.from === 0;
-  const rise = Math.min(80 * s, pts[last].y - 48); // stays inside the picture
+  const home = homeAt === undefined ? null : steps.map((u) => ({ x: (DOOR - end.x) * u, y: ground(end.x + (DOOR - end.x) * u) - end.y }));
+  const bob = (count: number, tilt: number) => ({
+    y: Array.from({ length: count * 2 + 1 }, (_, k) => (k % 2 ? -5 * s : 0)),
+    rotate: Array.from({ length: count * 2 + 1 }, (_, k) => (k === 0 || k === count * 2 ? 0 : tilt + (k % 2 ? -4 : 4))),
+  });
   return (
-    <motion.g initial={{ x: steps[0].x, y: steps[0].y }} animate={{ x: steps.map((p) => p.x), y: steps.map((p) => p.y) }} transition={move}>
-      {/* dust from quick feet */}
-      {tier >= 2 && !dig && [0, 1, 2, 3].map((k) => (
-        <motion.circle key={k} r={5 * s} cy={-3} fill="#d9c193" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0], cx: -22 * s + [0, -7, 5, -3][k], cy: [-3, -14 - k * 3], scale: [0.5, 1.5] }} transition={{ delay: at + 0.1 + k * 0.11, duration: 0.45, repeat: Math.max(1, Math.round(dur / 0.45) - 2) }} />
-      ))}
-        <motion.g
-          style={{ originX: 0.5, originY: 1 }}
-          initial={{ y: 0, rotate: 0 }}
-          animate={{
-            y: Array.from({ length: strides * 2 + 1 }, (_, k) => (k % 2 ? -5 * s : 0)),
-            rotate: Array.from({ length: strides * 2 + 1 }, (_, k) => (k === 0 || k === strides * 2 ? 0 : (tier >= 3 ? 6 : 0) + (k % 2 ? -4 : 4))),
-          }}
-          transition={move}
-        >
-          <Body w={w} s={s} />
+    <motion.g initial={{ x: 0, y: 0 }} animate={home ? { x: home.map((p) => p.x), y: home.map((p) => p.y) } : undefined} transition={{ delay: homeAt, duration: 1.8, ease: "linear" }}>
+      <motion.g
+        initial={{ x: path[0].x, y: path[0].y, opacity: behind ? 0 : 1 }}
+        animate={{ x: path.map((p) => p.x), y: path.map((p) => p.y), ...(ridgeway ? { opacity: behind ? [0, 0, 1, 1, 0, 0] : [1, 1, 0, 0, 1, 1] } : {}) }}
+        transition={{ ...move, opacity: { delay: at, duration: dur, times: [0, 0.24, 0.27, 0.73, 0.76, 1], ease: "linear" } }}
+      >
+        {/* dust from quick feet */}
+        {tier >= 2 && tier < 5 && [0, 1, 2, 3].map((k) => (
+          <motion.circle key={k} r={5 * s} fill="#e9d6a8" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0], cx: (-22 - [0, 7, -5, 3][k]) * s, cy: [-3, -14 - k * 3], scale: [0.5, 1.5] }} transition={{ delay: at + 0.1 + k * 0.11, duration: 0.45, repeat: Math.max(1, Math.round(dur / 0.45) - 2) }} />
+        ))}
+        <motion.g style={{ originX: 0.5, originY: 1 }} initial={{ y: 0, rotate: 0 }} animate={bob(strides, tier >= 3 ? 5 : 0)} transition={move}>
+          {home ? (
+            <motion.g style={{ originX: 0.5, originY: 1 }} animate={bob(6, 0)} transition={{ delay: homeAt, duration: 1.8, ease: "linear" }}><Body w={w} s={s} /></motion.g>
+          ) : (
+            <Body w={w} s={s} />
+          )}
         </motion.g>
-      {/* a crowd waiting at the hut goes without names; each gets one on setting off */}
-      <motion.g initial={{ opacity: huddled ? 0 : 1 }} animate={huddled && !tier ? undefined : { opacity: [huddled ? 0 : 1, huddled ? 0 : 1, 1] }} transition={{ delay: at, duration: dur, times: [0, 0.4, 1] }}>
-        <Tag name={w.nickname} s={s} n={n} />
+        {/* a crowd waiting at the house goes without names; each gets one on setting off */}
+        <motion.g initial={{ opacity: huddled ? 0 : 1 }} animate={huddled && !tier ? undefined : { opacity: [huddled ? 0 : 1, huddled ? 0 : 1, 1] }} transition={{ delay: at, duration: dur, times: [0, 0.4, 1] }}>
+          <Tag name={w.nickname} s={s} n={n} high={isBack(end)} />
+        </motion.g>
+        {arrived && w.outcome && (
+          <motion.g initial={{ opacity: 0, y: -40 * s }} animate={{ opacity: [0, 1, 1, 0], y: [-50 * s, -rise, -rise, -rise - 7] }} transition={{ duration: 2.2, times: [0, 0.12, 0.8, 1] }}>
+            <Gain w={w} tier={tier} />
+          </motion.g>
+        )}
       </motion.g>
-      {arrived && w.outcome && (
-        <motion.g initial={{ opacity: 0, y: -40 * s }} animate={{ opacity: [0, 1, 1, 0], y: [-50 * s, -rise, -rise, -rise - 6] }} transition={{ duration: 2.2, times: [0, 0.12, 0.8, 1] }}>
-          <Gain w={w} tier={tier} />
-        </motion.g>
-      )}
     </motion.g>
   );
 }
@@ -340,96 +338,78 @@ function Gain({ w, tier }: { w: Walker; tier: number }) {
   );
 }
 
-function Tracks({ trip: { w, at, dur, pts, tier } }: { trip: Trip }) {
-  const out: (P & { u: number })[] = [];
-  let run = 0;
-  for (let i = 1; i < pts.length; i++) {
-    run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    if (run >= 20) {
-      out.push({ x: pts[i].x, y: pts[i].y + (out.length % 2 ? 3 : -3), u: i / pts.length });
-      run = 0;
-    }
-  }
+/**
+ * This round's tunnels, and what is left of the earlier ones. Drawn wall by wall
+ * rather than one by one, so where two meet they open into each other like a real burrow.
+ */
+function Tunnels({ id, old, now, s }: { id: string; old: P[][]; now: Trip[]; s: number }) {
+  const up = -24 * s;
+  const wide = 60 * s;
+  const lift = (pts: P[]) => line(pts.map((p) => ({ x: p.x, y: p.y + up })));
+  // Slightly ahead of the runner, at the runner's own pace.
+  const dig = (t: Trip) => ({
+    initial: { pathLength: 0, opacity: 0 },
+    animate: { pathLength: steps.map((u) => Math.min(1, pace(5, u) + 0.05)), opacity: 1 },
+    transition: { pathLength: { delay: t.at - 0.1, duration: t.dur, ease: "linear" as const }, opacity: { delay: t.at - 0.1, duration: 0.01 } },
+  });
+  const under = (dy: number) => `${line(Array.from({ length: 75 }, (_, i) => ({ x: i * 20, y: ground(i * 20) + dy })))} L${W} ${H} L0 ${H} Z`;
   return (
-    <g fill={w.color} stroke="#fffaf0" strokeWidth="1">
-      {out.map((p, k) => (
-        <motion.ellipse key={k} cx={p.x} cy={p.y} rx={4.6} ry={3.4} initial={{ opacity: 0 }} animate={{ opacity: 0.85 }} transition={{ delay: at + dur * (tier < 3 ? p.u : Math.sqrt(p.u / 2) * (p.u < 0.5 ? 1 : 0) + (p.u < 0.5 ? 0 : 1 - Math.sqrt((1 - p.u) / 2))), duration: 0.15 }} />
+    <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+      <defs>
+        <clipPath id={`${id}earth`}><path d={under(-15)} /></clipPath>
+        <clipPath id={`${id}deep`}><path d={under(27)} /></clipPath>
+      </defs>
+      {/* old burrows: half filled in, and the road has grown back over them */}
+      <g clipPath={`url(#${id}deep)`}>
+        {[[27, "#8b6440"], [22, "#3b281c"], [7, "#5b4230"]].map(([w, c]) => (
+          <g key={w} strokeWidth={w} stroke={c as string}>{old.map((pts, i) => <path key={i} d={line(pts.map((p) => ({ x: p.x, y: p.y + (w === 7 ? -5 : -13) })))} />)}</g>
+        ))}
+      </g>
+      <g clipPath={`url(#${id}earth)`}>
+      {[[wide + 9, "#2a1a11"], [wide + 4, "#a87a4c"], [wide - 5, "#3a261a"]].map(([w, c]) => (
+        <g key={w} strokeWidth={w} stroke={c as string}>
+          {now.map((t) => <motion.path key={t.w.nickname} d={lift(t.pts)} {...dig(t)} />)}
+        </g>
       ))}
+      {now.map((t) => (
+        <g key={t.w.nickname}>
+          <motion.path d={line(t.pts.map((p) => ({ x: p.x, y: p.y + 1 })))} stroke="#7d5a3e" strokeWidth="6" strokeLinecap="round" {...dig(t)} />
+          {/* lanterns light up as the runner passes */}
+          {t.pts.filter((_, i) => i % 8 === 4).map((p, i) => (
+            <motion.g key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: t.at + t.dur * unpace(5, (i * 8 + 4) / N), duration: 0.15 }}>
+              <circle cx={p.x} cy={p.y + up - wide * 0.22} r={wide * 0.52} fill="#ffc65a" opacity="0.24" />
+              <circle cx={p.x} cy={p.y + up - wide * 0.22} r={wide * 0.26} fill="#ffd98a" opacity="0.4" />
+              <path d={`M${p.x} ${p.y + up - wide * 0.46} v7`} stroke="#8a6545" strokeWidth="2.4" />
+              <rect x={p.x - 4.5} y={p.y + up - wide * 0.46 + 7} width="9" height="11" rx="3" fill="#ffe9a8" stroke="#8a6545" strokeWidth="2" />
+            </motion.g>
+          ))}
+          {Array.from({ length: 10 }, (_, k) => (
+            <motion.circle key={k} cx={t.pts[N].x} cy={t.pts[N].y} r={3 + rnd(k) * 4} fill={k % 2 ? "#8a5f38" : "#b58a5a"} stroke="none" initial={{ opacity: 0, x: 0, y: 0 }} animate={{ opacity: [0, 1, 0], x: (rnd(k + 3) - 0.5) * 130, y: [0, -12 - rnd(k + 8) * 10, 8] }} transition={{ delay: t.at + t.dur * 0.9, duration: 0.6 }} />
+          ))}
+        </g>
+      ))}
+      </g>
     </g>
   );
 }
 
-/** The part of the woods that only a rarer answer finds. */
-function Shortcut({ trip: { w, tier, at, dur, pts }, s }: { trip: Trip; s: number }) {
-  const d = line(pts);
-  const n = pts.length - 1;
-  const open = at - LEAD[tier];
-  const A = pts[0];
-  const B = pts[n];
-
-  if (tier === 5) {
-    // Seen from the side: the earth opens up just ahead of the runner.
-    const y = -22 * s;
-    const dug = { initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 }, transition: { pathLength: { delay: at - 0.12, duration: dur * 0.94, ease: "easeInOut" as const }, opacity: { delay: at - 0.12, duration: 0.01 } } };
-    return (
-      <g>
-        {[A, B].map((p, i) => (
-          <motion.g key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: i ? at + dur * 0.86 : open, type: "spring", stiffness: 300, damping: 14 }} style={{ originX: 0.5, originY: 1 }}>
-            <path d={`M${p.x - 58 * s} ${p.y + 8} Q${p.x - 48 * s} ${p.y - 62 * s} ${p.x} ${p.y - 64 * s} Q${p.x + 48 * s} ${p.y - 62 * s} ${p.x + 58 * s} ${p.y + 8} Z`} fill="#8a5f38" stroke={INK} strokeWidth="2.6" />
-          </motion.g>
-        ))}
-        <g transform={`translate(0 ${y})`} fill="none" strokeLinecap="round">
-          <motion.path d={d} stroke={INK} strokeWidth={62 * s} {...dug} />
-          <motion.path d={d} stroke="#8a5f38" strokeWidth={56 * s} {...dug} />
-          <motion.path d={d} stroke="#6d4a2c" strokeWidth={46 * s} {...dug} />
-        </g>
-        {/* roots and pebbles in the walls, earth flying out at the far end */}
-        {pts.filter((_, i) => i % 3 === 1).map((p, i) => (
-          <motion.circle key={i} cx={p.x + 6} cy={p.y + y + (i % 2 ? 25.5 : -25.5) * s} r={3.4} fill="#c79a66" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: at + dur * ((i * 3 + 1) / n) }} />
-        ))}
-        {Array.from({ length: 10 }, (_, k) => (
-          <motion.circle key={k} cx={B.x} cy={B.y - 30 * s} r={4 + rnd(k) * 4} fill={k % 2 ? "#8a5f38" : "#6b4426"} initial={{ opacity: 0, x: 0, y: 0 }} animate={{ opacity: [0, 1, 0], x: (rnd(k + 3) - 0.5) * 150, y: [0, -40 - rnd(k + 8) * 30, 34] }} transition={{ delay: at + dur * 0.88, duration: 0.8 }} />
-        ))}
-      </g>
-    );
-  }
-
-  const m = pts[n / 2];
-  const turn = (Math.atan2(pts[n / 2 + 1].y - pts[n / 2 - 1].y, pts[n / 2 + 1].x - pts[n / 2 - 1].x) * 180) / Math.PI;
+/** A rope bridge hung from the trees. With `at`, it puts itself together plank by plank. */
+function RopeBridge({ pts, at }: { pts: P[]; at?: number }) {
+  const posts = pts.filter((_, i) => i % 5 === 0);
+  const rail = line(pts.map((p) => ({ x: p.x, y: p.y - 33 })));
+  const show = (u: number) => (at === undefined ? { initial: false as const } : { initial: { opacity: 0, y: -26 }, animate: { opacity: 1, y: 0 }, transition: { delay: at + u * 0.6, duration: 0.2 } });
   return (
-    <g>
-      <motion.path d={d} fill="none" stroke="#a98a58" strokeWidth={24} strokeLinecap="round" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ pathLength: { delay: open, duration: LEAD[tier] + 0.5 }, opacity: { delay: open, duration: 0.01 } }} />
-      <motion.path d={d} fill="none" stroke="#dcc48f" strokeWidth={18} strokeLinecap="round" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ pathLength: { delay: open, duration: LEAD[tier] + 0.5 }, opacity: { delay: open, duration: 0.01 } }} />
-      {tier === 3 &&
-        [0.3, 0.68].map((u, k) => {
-          const p = pts[Math.round(u * n)];
-          return (
-            <g key={u} transform={`translate(${p.x} ${p.y + (k % 2 ? 30 : -14)})`}>
-              <motion.g initial={{ scale: 0, rotate: 0 }} animate={{ scale: 1, rotate: [0, -12, 10, -6, 0] }} transition={{ scale: { delay: open + 0.1 * k, type: "spring", stiffness: 300, damping: 14 }, rotate: { delay: at + dur * u - 0.1, duration: 0.5 } }} style={{ originX: 0.5, originY: 1 }}>
-                <path d="M-24 6 Q-32 -8 -18 -12 Q-14 -26 0 -21 Q14 -27 18 -12 Q32 -8 24 6 Z" fill={k % 2 ? "#5d8f43" : "#477a3d"} stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
-              </motion.g>
-            </g>
-          );
-        })}
-      {tier === 4 && (
-        <g transform={`translate(${m.x} ${m.y}) rotate(${turn}) scale(0.72)`}>
-          {/* the stream, across the way */}
-          <motion.g initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: open, duration: 0.35, ease: "easeOut" }}>
-            <path d="M-34 -62 Q-48 -30 -34 0 T-34 62 Q0 74 34 62 Q48 30 34 0 T34 -62 Q0 -74 -34 -62 Z" fill="#6fb7d6" stroke="#3f86a8" strokeWidth="3" />
-            {[-44, -24, 26, 46].map((y, k) => (
-              <motion.path key={y} d={`M-16 ${y} q8 -6 16 0 t16 0`} fill="none" stroke="#d8f0fa" strokeWidth="3" strokeLinecap="round" animate={{ x: [-4, 5, -4] }} transition={{ duration: 1.8, repeat: Infinity, delay: k * 0.3 }} />
-            ))}
-          </motion.g>
-          {/* plank by plank */}
-          {Array.from({ length: 9 }, (_, k) => (
-            <motion.rect key={k} x={-63 + k * 14} y={-17} width={12} height={34} rx={3} fill={k % 2 ? "#b98149" : "#a97037"} stroke={INK} strokeWidth="2" initial={{ opacity: 0, y: -40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: open + 0.15 + k * 0.05, duration: 0.18 }} />
-          ))}
-          <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: open + 0.6 }} fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round">
-            {[-19, 19].map((y) => <path key={y} d={`M-66 ${y} H66 M-64 ${y - 6} v12 M64 ${y - 6} v12`} />)}
-          </motion.g>
-        </g>
-      )}
-      <title>{w.nickname}</title>
+    <g fill="none" strokeLinecap="round" opacity={at === undefined ? 0.8 : 1}>
+      {[8, 20, 32].map((i) => <motion.path key={i} d={`M${pts[i].x} ${pts[i].y - 33} Q${pts[i].x + 5} ${pts[i].y / 2} ${pts[i].x - 4} 30`} stroke="#b99a6a" strokeWidth="3" {...show(0)} />)}
+      <motion.path d={rail} stroke="#5a3d28" strokeWidth="6" {...show(0.1)} />
+      <motion.path d={rail} stroke="#c9a873" strokeWidth="3.4" {...show(0.1)} />
+      {posts.map((p, i) => <motion.path key={i} d={`M${p.x} ${p.y} V${p.y - 34}`} stroke="#c9a873" strokeWidth="3" {...show(i / posts.length)} />)}
+      {pts.slice(1).map((p, i) => (
+        <motion.g key={i} {...show(i / N)}>
+          <path d={`M${pts[i].x} ${pts[i].y + 5}L${p.x} ${p.y + 5}`} stroke="#4a3121" strokeWidth="12" />
+          <path d={`M${pts[i].x + 0.8} ${pts[i].y + 4}L${p.x - 0.8} ${p.y + 4}`} stroke={i % 2 ? "#c08a50" : "#a97440"} strokeWidth="7" strokeLinecap="butt" />
+        </motion.g>
+      ))}
     </g>
   );
 }
