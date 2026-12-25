@@ -90,3 +90,13 @@ Solo games follow a little red hood along a forest path. When a party game ends,
 - Players pick their animal in the lobby (`room_players.critter`). The scarf colour goes with the animal.
 - The host can remove players and end a round early. Removed players stay in the table as inactive, so rejoining restores their score.
 - Play again (`dc_room_rematch`) starts a new room under the same code and archives the old one, so its questions still count as seen.
+
+## The referee
+
+When a game ends, answers that weren't on the lists go to an AI referee (the owl). Accepted ones score at once and join the list for later games.
+
+- Flow: `app/api/referee` (Vercel) → `supabase/functions/referee` → `dc_review_pending`, the model, `dc_review_store`, `dc_review_score`.
+- No secrets: the function checks Vercel's OIDC token, and the same token pays for the model through Vercel AI Gateway. The team needs a card on file for the gateway's credit. Set `REFEREE_MODEL` on the function to change model.
+- Every verdict is kept in `answer_reviews`, so each answer is judged once per question. To undo one, set `ok = false` and delete its `ai-...` row from `answers`.
+- Closed lists (countries, capitals, elements...) accept other spellings but never new entries. See `list_categories.closed`.
+- If the referee can't answer, the game ends as normal.
