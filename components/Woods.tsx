@@ -131,6 +131,26 @@ const sizeFor = (n: number) => (n > 8 ? 0.72 : n > 5 ? 0.86 : 0.98);
 /** Kilometres from home to Grandma's. The same all game, unless someone is so good that they'd run past the house. */
 export const goalOf = (all: Walker[], rounds: number) => Math.max(rounds * 50, ...all.map((w) => w.to));
 
+/** A single player's trip so far, for solo games: what stands in the forest, and the latest answer's way through it. */
+export function soloTrip(answers: { tier: number | null; points: number }[], max: number, play: boolean) {
+  const at = (km: number) => X0 + (Math.min(km, max) / max) * (X1 - X0);
+  const made: Built[] = [];
+  const built: { tier: 4 | 5; pts: P[] }[] = [];
+  let km = 0;
+  let trip: (Omit<Trip, "w"> & { path: P[] }) | null = null;
+  answers.forEach((a, i) => {
+    const x0 = at(km);
+    const x1 = at((km += a.points));
+    const tier = a.points > 0 ? a.tier ?? 1 : 0;
+    const depth = tier === 5 ? depthFor(made, x0, x1) : 0;
+    const pts = route({ x: x0, side: 0 }, { x: x1, side: 0 }, tier, depth);
+    if (play && i === answers.length - 1) trip = { tier, at: 0.35 + LEAD[tier], dur: RUN[tier], pts, depth, path: paced(pts, tier) };
+    else if (tier === 4 || tier === 5) built.push({ tier, pts });
+    if (tier === 4 || tier === 5) made.push({ tier, x0, x1, depth, color: "" });
+  });
+  return { trip: trip as (Omit<Trip, "w"> & { path: P[] }) | null, built, x: at(km) };
+}
+
 export type Journey = ReturnType<typeof plan>;
 export const journey = plan;
 
@@ -254,7 +274,7 @@ function Tag({ name, s, n, high }: { name: string; s: number; n: number; high: b
 }
 
 /** A little wooden sign in the earth under each house. */
-function Board({ x, y, text }: { x: number; y: number; text: string }) {
+export function Board({ x, y, text }: { x: number; y: number; text: string }) {
   const w = text.length * 10.5 + 26;
   return (
     <g transform={`translate(${x} ${y}) rotate(-2)`}>
@@ -266,7 +286,7 @@ function Board({ x, y, text }: { x: number; y: number; text: string }) {
 }
 
 /** Marks who made an old shortcut, in their scarf colour. */
-const Flag = ({ x, color }: { x: number; color: string }) => (
+export const Flag = ({ x, color }: { x: number; color: string }) => (
   <g transform={`translate(${x} ${ground(x) - 14})`}>
     <path d="M0 6 V-28" stroke="#5a3d28" strokeWidth="3" strokeLinecap="round" />
     <path d="M1 -28 Q10 -32 21 -25 Q13 -21 20 -14 Q10 -17 1 -13 Z" fill={color} />
@@ -277,12 +297,17 @@ const Flag = ({ x, color }: { x: number; color: string }) => (
 const pace = (tier: number, u: number) => (tier < 3 ? u : u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u));
 const unpace = (tier: number, p: number) => (tier < 3 ? p : p < 0.5 ? Math.sqrt(p / 2) : 1 - Math.sqrt((1 - p) / 2));
 
-function Traveller({ trip: { w, tier, at, dur, pts }, s, n, arrived, behind = false, homeAt }: { trip: Trip; s: number; n: number; arrived: boolean; behind?: boolean; homeAt?: number }) {
-  const path = steps.map((u) => {
+/** The same way, with the points where the traveller is at even moments. */
+function paced(pts: P[], tier: number): P[] {
+  return steps.map((u) => {
     const f = pace(tier, u) * N;
     const k = Math.min(N - 1, Math.floor(f));
     return { x: pts[k].x + (pts[k + 1].x - pts[k].x) * (f - k), y: pts[k].y + (pts[k + 1].y - pts[k].y) * (f - k) };
   });
+}
+
+function Traveller({ trip: { w, tier, at, dur, pts }, s, n, arrived, behind = false, homeAt }: { trip: Trip; s: number; n: number; arrived: boolean; behind?: boolean; homeAt?: number }) {
+  const path = paced(pts, tier);
   const end = pts[N];
   // Paws, not leaps: a few pixels up and down, quicker for the fast ones.
   const strides = tier === 0 ? 1 : tier === 1 ? 4 : tier === 2 ? 7 : 9;
@@ -342,12 +367,12 @@ function Gain({ w, tier }: { w: Walker; tier: number }) {
  * This round's tunnels, and what is left of the earlier ones. Drawn wall by wall
  * rather than one by one, so where two meet they open into each other like a real burrow.
  */
-function Tunnels({ id, old, now, s }: { id: string; old: P[][]; now: Trip[]; s: number }) {
+export function Tunnels({ id, old, now, s }: { id: string; old: P[][]; now: (Omit<Trip, "w"> & { w?: Walker })[]; s: number }) {
   const up = -24 * s;
   const wide = 60 * s;
   const lift = (pts: P[]) => line(pts.map((p) => ({ x: p.x, y: p.y + up })));
   // Slightly ahead of the runner, at the runner's own pace.
-  const dig = (t: Trip) => ({
+  const dig = (t: Omit<Trip, "w">) => ({
     initial: { pathLength: 0, opacity: 0 },
     animate: { pathLength: steps.map((u) => Math.min(1, pace(5, u) + 0.05)), opacity: 1 },
     transition: { pathLength: { delay: t.at - 0.1, duration: t.dur, ease: "linear" as const }, opacity: { delay: t.at - 0.1, duration: 0.01 } },
@@ -368,11 +393,11 @@ function Tunnels({ id, old, now, s }: { id: string; old: P[][]; now: Trip[]; s: 
       <g clipPath={`url(#${id}earth)`}>
       {[[wide + 9, "#2a1a11"], [wide + 4, "#a87a4c"], [wide - 5, "#3a261a"]].map(([w, c]) => (
         <g key={w} strokeWidth={w} stroke={c as string}>
-          {now.map((t) => <motion.path key={t.w.nickname} d={lift(t.pts)} {...dig(t)} />)}
+          {now.map((t, i) => <motion.path key={i} d={lift(t.pts)} {...dig(t)} />)}
         </g>
       ))}
-      {now.map((t) => (
-        <g key={t.w.nickname}>
+      {now.map((t, i) => (
+        <g key={i}>
           <motion.path d={line(t.pts.map((p) => ({ x: p.x, y: p.y + 1 })))} stroke="#7d5a3e" strokeWidth="6" strokeLinecap="round" {...dig(t)} />
           {/* lanterns light up as the runner passes */}
           {t.pts.filter((_, i) => i % 8 === 4).map((p, i) => (
@@ -394,7 +419,7 @@ function Tunnels({ id, old, now, s }: { id: string; old: P[][]; now: Trip[]; s: 
 }
 
 /** A rope bridge hung from the trees. With `at`, it puts itself together plank by plank. */
-function RopeBridge({ pts, at }: { pts: P[]; at?: number }) {
+export function RopeBridge({ pts, at }: { pts: P[]; at?: number }) {
   const posts = pts.filter((_, i) => i % 5 === 0);
   const rail = line(pts.map((p) => ({ x: p.x, y: p.y - 33 })));
   const show = (u: number) => (at === undefined ? { initial: false as const } : { initial: { opacity: 0, y: -26 }, animate: { opacity: 1, y: 0 }, transition: { delay: at + u * 0.6, duration: 0.2 } });
@@ -442,9 +467,9 @@ export function Ranks({ all, done }: { all: Walker[]; done: boolean }) {
 export function LegTitle({ leg, idle, ways }: { leg: { tier: number; names: string[] } | null; idle: string; ways: string[] }) {
   return (
     <AnimatePresence mode="wait">
-      <motion.div key={leg?.tier ?? "idle"} initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.18 }} style={{ display: "flex", alignItems: "center", gap: 16, minHeight: 56, minWidth: 0 }}>
-        {leg && <RouteSign outcome="scored" tier={leg.tier} size={54} animate={false} />}
-        <h2 style={{ fontSize: 36, whiteSpace: "nowrap", color: leg ? tierColor(leg.tier) : undefined }}>{leg ? ways[leg.tier - 1] : idle}</h2>
+      <motion.div key={leg?.tier ?? "idle"} initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.18 }} className="plate" style={{ gap: 16 }}>
+        {leg && <RouteSign outcome="scored" tier={leg.tier} size={48} animate={false} />}
+        <h2 style={{ fontSize: 34, whiteSpace: "nowrap", color: leg ? tierColor(leg.tier) : undefined }}>{leg ? ways[leg.tier - 1] : idle}</h2>
         {leg && <span className="muted" style={{ fontSize: 24, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{leg.names.join(", ")}</span>}
       </motion.div>
     </AnimatePresence>

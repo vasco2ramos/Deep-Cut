@@ -193,7 +193,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
     <>
       <div className="row">
         <span className="code-pill" style={{ fontSize: 16, letterSpacing: 3 }}>{state.room.code}</span>
-        <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <strong className="pill" style={{ padding: "3px 14px 3px 8px", fontSize: 16 }}>
           {mine && <Critter kind={mine.critter} color={mine.color} size={36} />}
           {name} · <CountUp value={me?.score ?? 0} />
         </strong>

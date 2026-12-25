@@ -4,8 +4,10 @@
   --panel: #fffaf0;
   --panel-2: #efe3c8;
   --line: #e3d3b2;
-  --text: #2b2118;
-  --muted: #7b6a58;
+  /* Out in the forest text is light; on a card it is dark (see "Cards" below). */
+  --text: #fff7e0;
+  --muted: #d3e2c3;
+  --cut: #ff7d62;
   --accent: #d23c2f;
   --accent-ink: #ffffff;
   --accent-shadow: #962a20;
@@ -20,21 +22,44 @@
   --t3: #2f7f8a;
   --t4: #7b4fa0;
   --t5: #d23c2f;
-  --shadow: 0 1px 0 rgba(43, 33, 24, 0.05), 0 6px 18px rgba(43, 33, 24, 0.09);
+  --shadow: 0 2px 0 rgba(20, 30, 20, 0.18), 0 10px 26px rgba(8, 24, 18, 0.32);
 }
 
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
-  background:
-    radial-gradient(circle at 15% 0%, rgba(255, 252, 240, 0.9), transparent 45%),
-    radial-gradient(circle at 100% 100%, rgba(108, 154, 74, 0.16), transparent 40%),
-    radial-gradient(rgba(43, 33, 24, 0.05) 1px, transparent 1.2px) 0 0 / 22px 22px,
-    var(--bg);
   color: var(--text);
   font-family: "Nunito Variable", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+html { background: #1b3d33; }
+
+/* The forest behind everything. Painted once: see scripts/paint-forest.tsx */
+.backdrop {
+  position: fixed; inset: 0; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none;
+  background:
+    linear-gradient(rgba(13, 38, 32, 0.74), rgba(13, 38, 32, 0.5) 45%, rgba(13, 38, 32, 0.62)),
+    url(/forest-wide.webp) center bottom / cover;
+}
+@media (max-aspect-ratio: 1/1) {
+  .backdrop { background: linear-gradient(rgba(13, 38, 32, 0.74), rgba(13, 38, 32, 0.5) 45%, rgba(13, 38, 32, 0.62)), url(/forest-tall.webp) center bottom / cover; }
+}
+.backdrop i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #ffe994; box-shadow: 0 0 12px 4px rgba(255, 224, 120, 0.55); opacity: 0; animation: firefly 7s ease-in-out infinite; }
+@keyframes firefly {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: 0.9; }
+  50% { opacity: 0.35; transform: translate(26px, -34px); }
+  75% { opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) { .backdrop i { animation: none; opacity: 0.5; } }
+
+/* Cards: anything light, where text goes dark again */
+.panel, .chip, .rank, .plate, .reveal-card, .pill, .code-pill, .big-code span, .woods, .journey, .stump-sign, .langs button, button.ghost, .btn.ghost, input[type="text"] {
+  --text: #2b2118;
+  --muted: #75644f;
+  --cut: var(--accent);
+  color: var(--text);
 }
 
 .shell {
@@ -97,7 +122,7 @@ button.ghost, .btn.ghost {
   border: 1.5px solid var(--line);
   box-shadow: 0 3px 0 var(--line);
 }
-button.dark, .btn.dark { background: var(--forest); color: #fff; box-shadow: 0 3px 0 #1b3a22; }
+button.dark, .btn.dark { background: #5a9440; color: #fff; box-shadow: 0 3px 0 #34611f; }
 
 button.quiet { background: none; box-shadow: none; color: var(--muted); font-size: 14px; padding: 8px; align-self: center; text-decoration: underline; }
 button.kick { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; background: var(--panel-2); color: var(--muted); box-shadow: none; }
@@ -112,7 +137,7 @@ button.kick:hover, button.kick:focus-visible { background: var(--bad); color: #f
   border: 1.5px solid var(--line);
   box-shadow: none;
 }
-.langs button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #fff; }
+.langs button[aria-pressed="true"] { border-color: #b9741a; background: #f6b544; color: #2b2118; }
 
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {
@@ -120,7 +145,7 @@ button.kick:hover, button.kick:focus-visible { background: var(--bad); color: #f
   padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--line);
   background: var(--panel); font-size: 14px; font-weight: 700; color: var(--text); box-shadow: none;
 }
-.pill[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #fff; }
+.pill[aria-pressed="true"] { border-color: #b9741a; background: #f6b544; color: #2b2118; }
 
 input[type="text"] {
   width: 100%;
@@ -147,8 +172,9 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 
 .points { font-size: 40px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.results { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.results { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .results li { border-bottom: 1px dashed var(--line); padding-bottom: 10px; }
+.results li:last-child { border-bottom: 0; padding-bottom: 0; }
 
 /* ---------- TV host ---------- */
 .shell:has(.tv) { max-width: none; padding: 0; }
@@ -163,7 +189,21 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .chip { display: inline-flex; gap: 8px; align-items: center; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--line); font-size: 22px; font-weight: 800; background: var(--panel); }
 .tv-crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 10px; flex: 1; min-height: 160px; align-content: center; }
 .rank { display: flex; align-items: center; min-width: 0; background: var(--panel, #fffaf0); border: 2.5px solid var(--line); border-radius: 16px; }
-.woods { border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
+.woods { border: 5px solid var(--panel); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
+.plate { display: flex; align-items: center; min-height: 60px; min-width: 0; padding: 6px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.tv > header, .tv h1, .tv h2.tv-prompt { text-shadow: 0 2px 10px rgba(6, 22, 16, 0.55); }
+.tv .panel h2, .tv > header button, .tv > header .code-pill { text-shadow: none; }
+
+/* A little window on the forest, following one traveller */
+.journey { position: relative; overflow: hidden; border-radius: 14px; }
+.journey-strip { background: url(/forest-strip.webp) 0 0 / 100% 100%; will-change: transform; }
+.journey-note { position: absolute; top: 8px; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 5px; border-radius: 999px; background: var(--panel); font: 600 16px "Fredoka Variable", sans-serif; box-shadow: var(--shadow); white-space: nowrap; }
+
+/* Podium of tree stumps */
+.stump { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 44px; background: linear-gradient(90deg, #3f2d20, #7d5a3d 30%, #a67c55 62%, #5b412d); clip-path: none; border-radius: 0 0 10px 10px; }
+.stump-top { position: absolute; top: -20px; left: -5px; right: -5px; height: 46px; border-radius: 50%; border: 5px solid #5b412d; background: repeating-radial-gradient(ellipse at 48% 50%, #ecc893 0 7px, #d2a267 8px 9px); }
+.stump-sign { width: 88%; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 8px; background: var(--panel); border-top: 7px solid; border-radius: 10px; box-shadow: 0 3px 8px rgba(20, 10, 4, 0.4); }
+.stump-grass { height: 24px; margin: -10px 12px 0; position: relative; border-radius: 14px; background: linear-gradient(#7db558, #4b8238); box-shadow: 0 6px 16px rgba(8, 24, 18, 0.4); }
 .tv-finale { display: grid; grid-template-columns: 1.25fr 1fr; gap: 48px; align-items: center; width: 100%; }
 .reveal-list { display: flex; flex-direction: column; gap: 12px; max-width: 1100px; width: 100%; margin: 0 auto; }
 .reveal-card { position: relative; display: flex; align-items: center; gap: 20px; padding: 16px 24px; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); font-size: 22px; box-shadow: var(--shadow); }

@@ -118,7 +118,6 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
 
   const state = "state" in phase ? phase.state : null;
   const max = (state?.total ?? 7) * TIER_POINTS[4];
-  const lastTier = state?.results.at(-1)?.tier ?? null;
   const key =
     phase.kind === "playing" ? `p${phase.prompt.idx}` : phase.kind === "answered" ? `a${phase.result.idx}` : phase.kind;
   const title = mode === "daily" ? t.todaysTrip : category ? `${t.randomTrip} · ${t.categories[category] ?? category}` : t.randomTrip;
@@ -137,14 +136,14 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
       </div>
 
       {state && (
-        <div className="panel" style={{ padding: "10px 12px 6px", gap: 4 }}>
+        <div className="panel" style={{ padding: 10, gap: 8 }}>
           <div className="row small">
             <span className="muted">{t.ready(Math.min((state.next_idx ?? state.total - 1) + 1, state.total), state.total)}</span>
             <strong style={{ fontSize: 18 }}>
               <CountUp value={state.score} /> <span className="muted small">/ {max} km</span>
             </strong>
           </div>
-          <Journey score={state.score} max={max} lastTier={lastTier} labels={{ start: t.startLabel, finish: t.finish, shortcut: t.shortcut }} />
+          <Journey key={state.play_id} steps={state.results.map((r) => ({ tier: r.tier, points: r.points }))} max={max} labels={{ start: t.startLabel, finish: t.finish, shortcut: t.shortcut }} />
         </div>
       )}
 
@@ -320,7 +319,7 @@ function Results({ t, state, mode, onAnother, onRevised }: { t: Dict; state: Pla
       </div>
       {REFEREE && !look && unsure && <p className="muted small" style={{ textAlign: "center" }}>{t.owl.checking}</p>}
       {look && <SecondLookPanel t={t} rows={look} />}
-      <ul className="results">
+      <ul className="results panel">
         {state.results.map((r, i) => (
           <motion.li key={r.idx} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.08 }}>
             <div className="row" style={{ alignItems: "flex-start" }}>

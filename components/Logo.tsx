@@ -15,7 +15,7 @@ export function LogoMark({ size = 48, animate = false }: { size?: number; animat
     : {};
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Deep Cut">
-      <rect x="2" y="2" width="60" height="60" rx="16" fill="#2f5d3a" />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="#2f5d3a" stroke="#ecdcb4" strokeOpacity="0.55" strokeWidth="2" />
       {/* the long way round: up and over */}
       <path d="M15 49 V25 Q15 15 25 15 H49" fill="none" stroke="#ecdcb4" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M15 49 V25 Q15 15 25 15 H49" fill="none" stroke="#2f5d3a" strokeWidth="1.6" strokeDasharray="3 4" strokeLinecap="round" />
@@ -54,7 +54,7 @@ export function Logo({ size = 44, animate = false }: { size?: number; animate?: 
         {letters("Deep", 0, "var(--text)")}
         <span style={{ display: "inline-block", width: size * 0.2 }} />
         <span style={{ position: "relative", display: "inline-block" }}>
-          {letters("Cut", 4, "var(--accent)")}
+          {letters("Cut", 4, "var(--cut)")}
           <motion.svg
             viewBox="0 0 100 10"
             preserveAspectRatio="none"
@@ -64,7 +64,7 @@ export function Logo({ size = 44, animate = false }: { size?: number; animate?: 
             transition={{ delay: 0.7 }}
             aria-hidden
           >
-            <path d="M2 5 H98" stroke="var(--accent)" strokeWidth="5" strokeDasharray="10 8" strokeLinecap="round" />
+            <path d="M2 5 H98" stroke="var(--cut)" strokeWidth="5" strokeDasharray="10 8" strokeLinecap="round" />
           </motion.svg>
         </span>
       </span>
