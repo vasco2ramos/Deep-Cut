@@ -75,3 +75,12 @@ Storybook woodland: each player is a forest animal with a scarf in their colour,
 Grandma's cottage. Shortcuts leap over the trees; a deep cut is a huge leap with a burst of leaves and a full-screen moment.
 Solo games follow a little red hood along a forest path. When a party game ends, the TV shows a podium and awards
 (`dc_room_summary`), and each phone shows the player's place, numbers and best answer.
+
+
+## Screens (Dec 2026)
+
+- TV screens are drawn for 1600 x 900 and scaled with `--tv` (`useTvScale` in `app/host/page.tsx`), so they fit any TV with up to 12 players.
+- `lib/cast.ts` decides each player's animal and colour. `components/AnswerForm.tsx` is the answer box for both solo games and phones.
+- The TV broadcasts `finale` when its podium appears, and phones wait for it (60 s fallback) so they don't give away the result.
+- Per-frame movement (timer ring, solo path) is written straight to the DOM. React renders only when something changes.
+- The device's "reduce motion" setting is respected through `components/Providers.tsx`.

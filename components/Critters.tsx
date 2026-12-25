@@ -248,10 +248,10 @@ export function Critter({ kind, color, size = 70 }: { kind: CritterKind; color: 
 }
 
 /** Use inside an existing <svg>: draws at the current origin. */
-export function CritterG({ kind, color, scale = 1 }: { kind: CritterKind; color: string; scale?: number }) {
+export function CritterG({ kind, color, scale = 1, shadow = true }: { kind: CritterKind; color: string; scale?: number; shadow?: boolean }) {
   return (
     <g transform={`scale(${scale})`}>
-      <ellipse cx={0} cy={28} rx={26} ry={4} fill="#000" opacity={0.12} />
+      {shadow && <ellipse cx={0} cy={28} rx={26} ry={4} fill="#000" opacity={0.12} />}
       <Body kind={kind} color={color} />
     </g>
   );
@@ -355,5 +355,17 @@ export function LeafBurstG({ n = 8, r = 40 }: { n?: number; r?: number }) {
         );
       })}
     </g>
+  );
+}
+
+/** Winner's crown, drawn so it looks the same on every TV. */
+export function Crown({ size = 64 }: { size?: number }) {
+  return (
+    <svg width={size} height={size * 0.75} viewBox="0 0 64 48" stroke={INK} strokeWidth={3} strokeLinejoin="round" style={{ display: "block" }} aria-hidden>
+      <path d="M8 40 L4 14 L20 26 L32 6 L44 26 L60 14 L56 40 Z" fill="#f6c33c" />
+      <circle cx={32} cy={33} r={3.6} fill="#d23c2f" strokeWidth={2} />
+      <circle cx={18} cy={34} r={2.6} fill="#2f7f8a" strokeWidth={2} />
+      <circle cx={46} cy={34} r={2.6} fill="#2f7f8a" strokeWidth={2} />
+    </svg>
   );
 }

@@ -7,7 +7,7 @@ import { CategoryIcon, RouteSign } from "@/components/icons";
 import { Journey } from "@/components/Journey";
 import { Logo } from "@/components/Logo";
 import { api, getLang, setLang } from "@/lib/client";
-import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
+import { LANGS, LANG_LABELS, T, TIER_POINTS, type Lang } from "@/lib/i18n";
 
 const item = (i: number) => ({
   initial: { opacity: 0, y: 16 },
@@ -103,7 +103,7 @@ export default function Home() {
             <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
               <RouteSign outcome="scored" tier={i + 1} size={40} />
               <span style={{ fontSize: 11, fontWeight: 800, lineHeight: 1.1 }}>{name}</span>
-              <span className="muted" style={{ fontSize: 11 }}>{[10, 25, 50, 75, 100][i]} km</span>
+              <span className="muted" style={{ fontSize: 11 }}>{TIER_POINTS[i]} km</span>
             </div>
           ))}
         </div>

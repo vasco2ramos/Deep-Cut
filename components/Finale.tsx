@@ -1,14 +1,15 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useEffect, useState } from "react";
 import { Confetti, CountUp, tierColor } from "@/components/anim";
-import { CRITTER_NAMES, Critter, CottageG, TreeG, type CritterKind } from "@/components/Critters";
+import { CRITTER_NAMES, Critter, CottageG, Crown, TreeG } from "@/components/Critters";
 import { RouteSign } from "@/components/icons";
 import type { PlayerSummary } from "@/lib/client";
+import type { Cast } from "@/lib/cast";
 import type { T, Lang } from "@/lib/i18n";
 
 type Dict = (typeof T)[Lang];
-type Cast = Map<string, { critter: CritterKind; color: string }>;
 export type AwardKey = "deep" | "shortcuts" | "steady" | "herd" | "lost";
 export type Award = { key: AwardKey; nickname: string; value: number };
 
@@ -47,122 +48,130 @@ const AWARD_ICON: Record<AwardKey, { outcome: "scored" | "duplicate" | "no_match
   lost: { outcome: "no_match" },
 };
 
-/** TV: Grandma's house, a podium for the top three, then the awards. */
+const PODIUM = [
+  { height: 230, delay: 1.7, bg: "var(--t5)", size: 170 },
+  { height: 170, delay: 1.0, bg: "var(--t3)", size: 130 },
+  { height: 135, delay: 0.4, bg: "var(--moss)", size: 130 },
+];
+
+/** TV: a podium for the top three on the left, awards on the right, all on one screen. */
 export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: PlayerSummary[]; cast: Cast; onPlayAgain: () => void }) {
   const podium = [rows[1], rows[0], rows[2]].filter(Boolean) as PlayerSummary[];
-  const heights: Record<number, number> = { 0: 230, 1: 170, 2: 135 };
   const awards = computeAwards(rows);
   const rest = rows.slice(3);
 
   return (
-    <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 26 }}>
-      <Confetti count={90} />
-      <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 14 }} style={{ display: "flex", alignItems: "center", gap: 20 }}>
-        <svg width="110" height="90" viewBox="-50 -66 100 80" aria-hidden><CottageG x={0} y={6} s={1.2} /></svg>
-        <h1 style={{ fontSize: 76 }}>{t.finale}</h1>
+    <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
+      <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 14 }} style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <svg width="88" height="72" viewBox="-50 -66 100 80" aria-hidden><CottageG x={0} y={6} s={1.2} /></svg>
+        <h1 style={{ fontSize: 60 }}>{t.finale}</h1>
       </motion.div>
 
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 28, position: "relative" }}>
-        <svg width="140" height="120" viewBox="-30 -60 60 70" style={{ position: "absolute", left: -150, bottom: 0 }} aria-hidden><TreeG x={0} y={6} s={1.1} kind={0} /></svg>
-        <svg width="140" height="120" viewBox="-30 -60 60 70" style={{ position: "absolute", right: -150, bottom: 0 }} aria-hidden><TreeG x={0} y={6} s={1.1} kind={1} /></svg>
-        {podium.map((p) => {
-          const place = rows.indexOf(p);
-          const c = cast.get(p.nickname);
-          const delay = place === 0 ? 1.6 : place === 1 ? 0.9 : 0.3;
-          return (
-            <div key={p.nickname} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 250 }}>
-              <motion.div
-                initial={{ y: -300, opacity: 0 }}
-                animate={place === 0 ? { y: [-300, 0, -24, 0, -14, 0], opacity: 1 } : { y: 0, opacity: 1 }}
-                transition={{ delay: delay + 0.5, duration: place === 0 ? 1.4 : 0.6, ease: "easeOut" }}
-              >
-                {place === 0 && (
-                  <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: delay + 1.6, type: "spring" }} style={{ textAlign: "center", fontSize: 54, marginBottom: -10 }}>
-                    👑
-                  </motion.div>
-                )}
-                {c && <Critter kind={c.critter} color={c.color} size={place === 0 ? 170 : 130} />}
-              </motion.div>
-              <motion.div
-                initial={{ height: 0 }}
-                animate={{ height: heights[place] }}
-                transition={{ delay, duration: 0.6, ease: "easeOut" }}
-                style={{
-                  width: "100%",
-                  background: place === 0 ? "var(--t5)" : place === 1 ? "var(--t3)" : "var(--moss)",
-                  borderRadius: "16px 16px 0 0",
-                  border: "3px solid #3b2a1e",
-                  borderBottom: 0,
-                  color: "#fff",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "flex-start",
-                  paddingTop: 12,
-                  overflow: "hidden",
-                }}
-              >
-                <span className="display" style={{ fontSize: 56, fontWeight: 700, lineHeight: 1 }}>{place + 1}</span>
-                <span className="display" style={{ fontSize: 28, fontWeight: 600 }}>{p.nickname}</span>
-                <span className="display" style={{ fontSize: 22, opacity: 0.9 }}><CountUp value={p.score} /> km</span>
-              </motion.div>
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ width: "min(1100px, 100%)", height: 14, background: "#7a5233", borderRadius: 8, marginTop: -26, border: "3px solid #3b2a1e" }} />
-      {rows[0] && <p className="muted" style={{ fontSize: 22, marginTop: -12 }}>{t.champion}: <strong style={{ color: "var(--text)" }}>{rows[0].nickname}</strong></p>}
-
-      {awards.length > 0 && (
-        <div style={{ width: "100%", maxWidth: 1300, display: "flex", flexDirection: "column", gap: 14 }}>
-          <motion.strong initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.8 }} style={{ fontSize: 28, textAlign: "center" }}>{t.awards}</motion.strong>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(awards.length, 5)}, 1fr)`, gap: 16 }}>
-            {awards.map((a, i) => {
-              const c = cast.get(a.nickname);
-              const ic = AWARD_ICON[a.key];
-              return (
-                <motion.div
-                  key={a.key}
-                  className="panel"
-                  initial={{ y: 40, opacity: 0, rotate: i % 2 ? 3 : -3 }}
-                  animate={{ y: 0, opacity: 1, rotate: 0 }}
-                  transition={{ delay: 3 + i * 0.45, type: "spring", stiffness: 260, damping: 18 }}
-                  style={{ alignItems: "center", textAlign: "center", gap: 6, padding: 18, borderTop: `6px solid ${ic.tier ? tierColor(ic.tier) : "var(--t1)"}` }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <RouteSign outcome={ic.outcome} tier={ic.tier} size={40} animate={false} />
-                    {c && <Critter kind={c.critter} color={c.color} size={70} />}
+      <div className="tv-finale">
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, position: "relative" }}>
+          <Burst delay={PODIUM[0].delay + 1.2} />
+          <div style={{ width: "100%" }}>
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 16 }}>
+              <svg width="80" height="110" viewBox="-24 -60 48 66" aria-hidden><TreeG x={0} y={0} kind={0} /></svg>
+              {podium.map((p) => {
+                const place = rows.indexOf(p);
+                const c = cast.get(p.nickname);
+                const { height, delay, bg, size } = PODIUM[place];
+                return (
+                  <div key={p.nickname} style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: "0 1 220px", minWidth: 0 }}>
+                    {place === 0 && (
+                      <motion.div initial={{ y: -120, rotate: -30, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ delay: delay + 1.2, type: "spring", stiffness: 260, damping: 13 }}>
+                        <Crown size={70} />
+                      </motion.div>
+                    )}
+                    {/* drop in, squash on landing */}
+                    <motion.div
+                      style={{ originY: 1 }}
+                      initial={{ y: -260, opacity: 0, scaleY: 1.15, scaleX: 0.9 }}
+                      animate={{ y: 0, opacity: 1, scaleY: [1.15, 1.15, 0.7, 1.08, 1], scaleX: [0.9, 0.9, 1.22, 0.96, 1] }}
+                      transition={{
+                        y: { delay: delay + 0.5, duration: 0.42, ease: "easeIn" },
+                        opacity: { delay: delay + 0.5, duration: 0.1 },
+                        default: { delay: delay + 0.5, duration: 0.85, times: [0, 0.48, 0.58, 0.8, 1] },
+                      }}
+                    >
+                      {c && <Critter kind={c.critter} color={c.color} size={size} />}
+                    </motion.div>
+                    <motion.div
+                      initial={{ height: 0 }}
+                      animate={{ height }}
+                      transition={{ delay, duration: 0.5, ease: [0.2, 0.9, 0.3, 1.1] }}
+                      style={{ width: "100%", background: bg, borderRadius: "16px 16px 0 0", border: "3px solid #3b2a1e", borderBottom: 0, color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 12, overflow: "hidden" }}
+                    >
+                      <span className="display" style={{ fontSize: 52, fontWeight: 700, lineHeight: 1 }}>{place + 1}</span>
+                      <span className="display" style={{ fontSize: 26, fontWeight: 600 }}>{p.nickname}</span>
+                      <span className="display" style={{ fontSize: 21 }}><CountUp value={p.score} /> km</span>
+                    </motion.div>
                   </div>
-                  <strong style={{ fontSize: 22 }}>{t.award[a.key].title}</strong>
-                  <span className="display" style={{ fontSize: 24, fontWeight: 600 }}>{a.nickname}</span>
-                  <span className="muted" style={{ fontSize: 17 }}>{t.award[a.key].line(a.value)}</span>
-                </motion.div>
-              );
-            })}
+                );
+              })}
+              <svg width="80" height="110" viewBox="-24 -60 48 66" aria-hidden><TreeG x={0} y={0} kind={1} /></svg>
+            </div>
+            <div style={{ height: 14, background: "#7a5233", borderRadius: 8, border: "3px solid #3b2a1e" }} />
           </div>
-        </div>
-      )}
 
-      {rest.length > 0 && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.4 + awards.length * 0.45 }} style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
-          {rest.map((p, i) => {
-            const c = cast.get(p.nickname);
+          {rest.length > 0 && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.2 }} style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
+              {rest.map((p, i) => {
+                const c = cast.get(p.nickname);
+                return (
+                  <span key={p.nickname} className="chip" style={{ gap: 6, padding: "5px 14px 5px 10px", fontSize: 19 }}>
+                    <span>{i + 4}</span>
+                    {c && <Critter kind={c.critter} color={c.color} size={34} />}
+                    {p.nickname} <span className="muted">{p.score} km</span>
+                  </span>
+                );
+              })}
+            </motion.div>
+          )}
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {awards.length > 0 && <motion.strong initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3 }} style={{ fontSize: 26 }}>{t.awards}</motion.strong>}
+          {awards.map((a, i) => {
+            const c = cast.get(a.nickname);
+            const ic = AWARD_ICON[a.key];
             return (
-              <span key={p.nickname} className="chip" style={{ gap: 6 }}>
-                <span style={{ fontWeight: 800 }}>{i + 4}</span>
-                {c && <Critter kind={c.critter} color={c.color} size={34} />}
-                {p.nickname} <span className="muted">{p.score} km</span>
-              </span>
+              <motion.div
+                key={a.key}
+                className="panel"
+                initial={{ x: 80, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ delay: 3.2 + i * 0.4, type: "spring", stiffness: 260, damping: 20 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: "10px 18px", borderLeft: `7px solid ${ic.tier ? tierColor(ic.tier) : "var(--t1)"}` }}
+              >
+                <RouteSign outcome={ic.outcome} tier={ic.tier} size={42} animate={false} />
+                <div style={{ flex: 1 }}>
+                  <strong style={{ fontSize: 21 }}>{t.award[a.key].title}</strong>
+                  <div className="muted" style={{ fontSize: 17 }}>{t.award[a.key].line(a.value)}</div>
+                </div>
+                <span className="display" style={{ fontSize: 22, fontWeight: 600 }}>{a.nickname}</span>
+                {c && <Critter kind={c.critter} color={c.color} size={62} />}
+              </motion.div>
             );
           })}
-        </motion.div>
-      )}
-
-      <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 4.5 }} onClick={onPlayAgain} style={{ fontSize: 26, padding: "20px 44px" }}>
-        {t.playAgain}
-      </motion.button>
+          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 5 }} onClick={onPlayAgain} style={{ fontSize: 24, padding: 18, marginTop: 4 }}>
+            {t.playAgain}
+          </motion.button>
+        </div>
+      </div>
     </div>
   );
+}
+
+/** Leaves fly when the winner lands, not when the screen opens. */
+function Burst({ delay }: { delay: number }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setOn(true), delay * 1000);
+    return () => clearTimeout(id);
+  }, [delay]);
+  return on ? <Confetti count={80} spread={900} /> : null;
 }
 
 /** Phone: where you finished, your animal, your numbers and your best answer. */
@@ -183,8 +192,9 @@ export function PhoneFinale({ t, lang, rows, me, cast }: { t: Dict; lang: Lang; 
       {place === 1 && <Confetti count={50} />}
       <div className="panel" style={{ alignItems: "center", textAlign: "center", gap: 6 }}>
         <span className="muted">{t.finale}</span>
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 12 }} className="display" style={{ fontSize: 72, fontWeight: 700, lineHeight: 1, color: place === 1 ? "var(--t5)" : "var(--text)" }}>
-          {place === 1 ? "👑 1" : place}
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 12 }} className="display" style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 72, fontWeight: 700, lineHeight: 1, color: place === 1 ? "var(--t5)" : "var(--text)" }}>
+          {place === 1 && <Crown size={64} />}
+          {place}
         </motion.div>
         <span>{t.youPlaced(place, rows.length)}</span>
         {c && (
@@ -218,7 +228,7 @@ export function PhoneFinale({ t, lang, rows, me, cast }: { t: Dict; lang: Lang; 
 
       {myAwards.map((a) => (
         <motion.div key={a.key} className="panel" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1, type: "spring" }} style={{ flexDirection: "row", alignItems: "center", gap: 12, background: "#fff6dc" }}>
-          <span style={{ fontSize: 34 }}>🏅</span>
+          <RouteSign outcome={AWARD_ICON[a.key].outcome} tier={AWARD_ICON[a.key].tier} size={40} animate={false} />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <strong>{t.award[a.key].title}</strong>
             <span className="muted small">{t.award[a.key].line(a.value)}</span>
