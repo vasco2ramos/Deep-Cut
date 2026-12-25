@@ -1,6 +1,7 @@
 """Build the JSON payload for extra lists (content/lists_data.py) with wordfreq familiarity.
 
-Usage: python3 -I build_extra_seed.py > out.json
+Usage: python3 -I build_extra_seed.py [--new-since MIGRATION.sql] > out.json
+With --new-since, only items and prompts that aren't already in that migration's payload are written.
 Warns on stderr when two different answers in the same list normalise to the same text,
 because exact matching would then be ambiguous.
 """
@@ -12,7 +13,23 @@ import unicodedata
 from wordfreq import zipf_frequency
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from lists_brands import BRANDS, WORDS  # noqa: E402
+from lists_brands import PROMPTS as BRAND_PROMPTS  # noqa: E402
 from lists_data import LISTS, PROMPTS  # noqa: E402
+
+
+def expand(block: str) -> str:
+    """'Name;alt #tag,tag' to the full 'EN|PT|IT|alts|tags' form."""
+    out = []
+    for line in block.strip().splitlines():
+        head, _, tags = line.partition(" #")
+        name, *alts = [x.strip() for x in head.split(";")]
+        out.append("|".join([name, name, name, ";".join(alts), tags.strip().replace(",", ";")]))
+    return "\n".join(out)
+
+
+LISTS = {**LISTS, **WORDS, **{k: expand(v) for k, v in BRANDS.items()}}
+PROMPTS = PROMPTS + BRAND_PROMPTS
 
 
 def norm(s: str) -> str:
@@ -49,5 +66,15 @@ for lst, block in LISTS.items():
         items.append([lst, key, en, pt, it, fam[0], fam[1], fam[2], alts_l, tags_l])
 
 prompts = [[s, "list", lst + (":" + tag if tag else ""), e, p, i] for s, lst, tag, e, p, i in PROMPTS]
+if "--new-since" in sys.argv:
+    old = open(sys.argv[sys.argv.index("--new-since") + 1], encoding="utf-8").read()
+    old = json.loads(old.split("$seed$")[1])
+    items = [i for i in items if i not in old["items"]]
+    prompts = [p for p in prompts if p not in old["prompts"]]
+for slug_, _, param, *_ in prompts:
+    lst, _, tag = param.partition(":")
+    n = sum(1 for i in items if i[0] == lst and (not tag or tag in i[9]))
+    if n < 5:
+        print(f"WARN {slug_}: only {n} answers", file=sys.stderr)
 print(json.dumps({"items": items, "prompts": prompts}, ensure_ascii=False))
 print(f"{len(items)} items, {len(prompts)} prompts, {problems} clashes", file=sys.stderr)

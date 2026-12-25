@@ -84,6 +84,11 @@ type Dict = {
   award: Record<"deep" | "shortcuts" | "steady" | "herd" | "lost", { title: string; line: (n: number) => string }>;
   bestAnswer: string;
   playAgain: string;
+  pickAnimal: string;
+  skipWait: string;
+  remove: (name: string) => string;
+  leave: string;
+  removed: string;
   yourTrip: string;
   stats: { deep: string; shortcuts: string; dupes: string; misses: string };
   youAre: (animal: string) => string;
@@ -153,7 +158,7 @@ export const T: Record<Lang, Dict> = {
     randomTrip: "Random trip",
     randomIntro: "7 random prompts, as many trips as you like",
     allCategories: "Everything",
-    categories: { geography: "Countries", capitals: "Capitals", places: "Places", nature: "Nature", food: "Food", arts: "Arts", myth: "Myths", science: "Science", sport: "Sport", languages: "Languages" },
+    categories: { geography: "Countries", capitals: "Capitals", places: "Places", nature: "Nature", food: "Food", arts: "Arts", myth: "Myths", science: "Science", sport: "Sport", languages: "Languages", fashion: "Fashion", brands: "Brands" },
     km: (n) => `${n} km`,
     traveled: (n, max) => `${n} of ${max} km`,
     startLabel: "Home",
@@ -174,6 +179,11 @@ export const T: Record<Lang, Dict> = {
     },
     bestAnswer: "Best answer",
     playAgain: "Play again",
+    pickAnimal: "Pick your animal",
+    skipWait: "Don't wait, reveal now",
+    remove: (n) => `Remove ${n}`,
+    leave: "Leave game",
+    removed: "You're out of the game. Join again any time, your score is kept.",
     yourTrip: "Your trip",
     stats: { deep: "Deep cuts", shortcuts: "Shortcuts", dupes: "Same path", misses: "Lost" },
     youAre: (a) => `You're the ${a}`,
@@ -241,7 +251,7 @@ export const T: Record<Lang, Dict> = {
     randomTrip: "Viagem aleatória",
     randomIntro: "7 perguntas ao acaso, quantas viagens quiseres",
     allCategories: "Tudo",
-    categories: { geography: "Países", capitals: "Capitais", places: "Lugares", nature: "Natureza", food: "Comida", arts: "Artes", myth: "Mitos", science: "Ciência", sport: "Desporto", languages: "Línguas" },
+    categories: { geography: "Países", capitals: "Capitais", places: "Lugares", nature: "Natureza", food: "Comida", arts: "Artes", myth: "Mitos", science: "Ciência", sport: "Desporto", languages: "Línguas", fashion: "Moda", brands: "Marcas" },
     km: (n) => `${n} km`,
     traveled: (n, max) => `${n} de ${max} km`,
     startLabel: "Casa",
@@ -262,6 +272,11 @@ export const T: Record<Lang, Dict> = {
     },
     bestAnswer: "Melhor resposta",
     playAgain: "Jogar outra vez",
+    pickAnimal: "Escolhe o teu animal",
+    skipWait: "Não esperar, revelar já",
+    remove: (n) => `Remover ${n}`,
+    leave: "Sair do jogo",
+    removed: "Saíste do jogo. Podes voltar a entrar, a tua pontuação fica guardada.",
     yourTrip: "A tua viagem",
     stats: { deep: "Deep cuts", shortcuts: "Atalhos", dupes: "Repetidas", misses: "Perdido" },
     youAre: (a) => `És: ${a}`,
@@ -329,7 +344,7 @@ export const T: Record<Lang, Dict> = {
     randomTrip: "Viaggio a caso",
     randomIntro: "7 domande a caso, tutti i viaggi che vuoi",
     allCategories: "Tutto",
-    categories: { geography: "Paesi", capitals: "Capitali", places: "Luoghi", nature: "Natura", food: "Cibo", arts: "Arti", myth: "Miti", science: "Scienza", sport: "Sport", languages: "Lingue" },
+    categories: { geography: "Paesi", capitals: "Capitali", places: "Luoghi", nature: "Natura", food: "Cibo", arts: "Arti", myth: "Miti", science: "Scienza", sport: "Sport", languages: "Lingue", fashion: "Moda", brands: "Marchi" },
     km: (n) => `${n} km`,
     traveled: (n, max) => `${n} di ${max} km`,
     startLabel: "Casa",
@@ -350,6 +365,11 @@ export const T: Record<Lang, Dict> = {
     },
     bestAnswer: "Risposta migliore",
     playAgain: "Gioca ancora",
+    pickAnimal: "Scegli il tuo animale",
+    skipWait: "Non aspettare, rivela ora",
+    remove: (n) => `Rimuovi ${n}`,
+    leave: "Esci dal gioco",
+    removed: "Sei fuori dal gioco. Puoi rientrare quando vuoi, il punteggio resta.",
     yourTrip: "Il tuo viaggio",
     stats: { deep: "Deep cut", shortcuts: "Scorciatoie", dupes: "Doppioni", misses: "Perso" },
     youAre: (a) => `Sei: ${a}`,

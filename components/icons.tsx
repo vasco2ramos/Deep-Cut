@@ -175,6 +175,14 @@ CAT_PATHS.sport = (
   </>
 );
 
+CAT_PATHS.fashion = <path d="M8 3l4 3 4-3 5 4-3 4-2-1v11H8V10l-2 1-3-4z" />;
+CAT_PATHS.brands = (
+  <>
+    <path d="M12 3h8v8l-9 9-8-8z" />
+    <circle cx="16" cy="8" r="1.4" />
+  </>
+);
+
 export function CategoryIcon({ category, size = 20 }: { category: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

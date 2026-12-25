@@ -102,7 +102,7 @@ export type RevealRow = {
 
 export type RoomState = {
   room: { code: string; status: "lobby" | "playing" | "finished"; lang: Lang; rounds_total: number };
-  players: { nickname: string; lang: Lang; score: number; me: boolean | null; answered: boolean }[];
+  players: { nickname: string; lang: Lang; score: number; critter: number | null; me: boolean | null; answered: boolean }[];
   round: null | {
     id: string;
     n: number;
@@ -128,6 +128,12 @@ export const party = {
   submit: (code: string, text: string) =>
     rpc<RoomState>("dc_room_submit", { p_code: code, p_player: playerId(), p_text: text }),
   reveal: (code: string, secret: string) => rpc<RoomState>("dc_room_reveal", { p_code: code, p_secret: secret }),
+  pick: (code: string, critter: number) => rpc<RoomState>("dc_room_pick", { p_code: code, p_player: playerId(), p_critter: critter }),
+  leave: (code: string) => rpc<void>("dc_room_leave", { p_code: code, p_player: playerId() }),
+  kick: (code: string, secret: string, nickname: string) =>
+    rpc<RoomState>("dc_room_kick", { p_code: code, p_secret: secret, p_nickname: nickname }),
+  endRound: (code: string, secret: string) => rpc<RoomState>("dc_room_end_round", { p_code: code, p_secret: secret }),
+  rematch: (code: string, secret: string) => rpc<RoomState>("dc_room_rematch", { p_code: code, p_secret: secret }),
   summary: (code: string) => rpc<PlayerSummary[]>("dc_room_summary", { p_code: code }),
 };
 

@@ -99,6 +99,9 @@ button.ghost, .btn.ghost {
 }
 button.dark, .btn.dark { background: var(--forest); color: #fff; box-shadow: 0 3px 0 #1b3a22; }
 
+button.quiet { background: none; box-shadow: none; color: var(--muted); font-size: 14px; padding: 8px; align-self: center; text-decoration: underline; }
+button.kick { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; background: var(--panel-2); color: var(--muted); box-shadow: none; }
+button.kick:hover, button.kick:focus-visible { background: var(--bad); color: #fff; }
 .langs { display: flex; gap: 8px; flex-wrap: wrap; }
 .langs button {
   flex: 1;

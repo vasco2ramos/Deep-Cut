@@ -32,6 +32,7 @@ export function useRoom(code: string | null, asPlayer: boolean) {
       printRef.current = print;
       setState(s);
     }
+    if (s.room.status !== "finished") setFinale(false); // a rematch started
     if (s.round && !s.round.revealed) {
       const next = Date.now() + s.round.seconds_left * 1000;
       const sameRound = roundRef.current === s.round.id;

@@ -9,9 +9,9 @@ import { Confetti, CountUp, RarityMeter, TimerRing, tierColor } from "@/componen
 import { RouteSign } from "@/components/icons";
 import { LogoMark } from "@/components/Logo";
 import { getLang, party, setLang as saveLang, type PlayerSummary } from "@/lib/client";
-import { Critter } from "@/components/Critters";
+import { CRITTERS, CRITTER_NAMES, Critter } from "@/components/Critters";
 import { PhoneFinale } from "@/components/Finale";
-import { castOf, type Cast } from "@/lib/cast";
+import { PLAYER_COLORS, castOf, type Cast } from "@/lib/cast";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
@@ -60,9 +60,6 @@ function Join() {
     try {
       const c = code.trim().toUpperCase();
       const nick = name.trim();
-      // Names pick the animal and the lane, so two players can't share one.
-      const now = await party.state(c, true);
-      if (now.players.some((p) => !p.me && p.nickname === nick)) throw new Error("name_taken");
       await party.join(c, nick, lang);
       remember("dc.nick", nick);
       remember("dc.room", c);
@@ -76,7 +73,10 @@ function Join() {
     }
   }
 
-  if (joined) return <Controller code={joined} lang={lang} name={name} onLeave={() => setJoined(null)} />;
+  if (joined) return <Controller code={joined} lang={lang} name={name} onLeave={(why) => {
+    setJoined(null);
+    setErr(why ?? null);
+  }} />;
 
   return (
     <motion.form onSubmit={join} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -113,14 +113,14 @@ function Join() {
   );
 }
 
-function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; name: string; onLeave: () => void }) {
+function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; name: string; onLeave: (why?: string) => void }) {
   const { state, deadline, finale, apply, ping, error } = useRoom(code, true);
   const t = T[lang];
   const [finalReady, setFinalReady] = useState(false);
   const roomDone = state?.room.status === "finished";
   // The TV says when its finale starts, so phones don't spoil it. This is only the fallback.
   useEffect(() => {
-    if (!roomDone) return;
+    if (!roomDone) return setFinalReady(false);
     const id = setTimeout(() => setFinalReady(true), 60000);
     return () => clearTimeout(id);
   }, [roomDone]);
@@ -132,6 +132,29 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
   useEffect(() => {
     if (error?.includes("room_not_found")) onLeave();
   }, [error, onLeave]);
+
+  // Left, or removed on the TV.
+  const out = !!state && !state.players.some((p) => p.me);
+  useEffect(() => {
+    if (out) onLeave(t.removed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [out]);
+
+  async function pick(critter: number) {
+    try {
+      apply(await party.pick(code, critter));
+      ping();
+      sound?.land();
+    } catch (e) {
+      console.warn((e as Error).message); // someone was faster; the grid updates by itself
+    }
+  }
+
+  async function leave() {
+    await party.leave(code).catch(() => {});
+    ping();
+    onLeave(t.removed);
+  }
 
   const submit = useCallback(
     async (text: string) => {
@@ -154,7 +177,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
   const r = state.round;
   const me = state.players.find((p) => p.me);
   const finished = state.room.status === "finished";
-  const cast = castOf(state.players.map((p) => p.nickname));
+  const cast = castOf(state.players);
   const mine = me ? cast.get(me.nickname) : undefined;
   const avatar = mine ? <Critter kind={mine.critter} color={mine.color} size={110} /> : <LogoMark size={110} />;
 
@@ -182,7 +205,12 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
           exit={{ opacity: 0, y: -12 }}
           style={{ display: "flex", flexDirection: "column", gap: 16 }}
         >
-          {view === "lobby" && <Waiting t={t} avatar={avatar} />}
+          {view === "lobby" && (
+            <>
+              <Waiting t={t} avatar={avatar} />
+              <AnimalPicker t={t} lang={lang} players={state.players} onPick={pick} />
+            </>
+          )}
           {view.startsWith("answer") && r && (
             <AnswerForm prompt={r.prompt} deadline={deadline} total={r.timer_s} placeholder={t.answerPlaceholder} submitLabel={t.submit} onSubmit={submit} />
           )}
@@ -198,7 +226,40 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
           {view === "final" && me && <FinalView t={t} lang={lang} code={state.room.code} me={me.nickname} cast={cast} />}
         </motion.div>
       </AnimatePresence>
+      {!view.startsWith("answer") && (
+        <button className="quiet" onClick={leave}>{t.leave}</button>
+      )}
     </>
+  );
+}
+
+/** Every animal at once: yours is ringed, the ones others have are faded. */
+function AnimalPicker({ t, lang, players, onPick }: { t: Dict; lang: Lang; players: { critter: number | null; me: boolean | null }[]; onPick: (critter: number) => void }) {
+  return (
+    <div className="panel">
+      <strong>{t.pickAnimal}</strong>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+        {CRITTERS.map((kind, i) => {
+          const owner = players.find((p) => p.critter === i);
+          const taken = !!owner && !owner.me;
+          return (
+            <motion.button
+              key={kind}
+              type="button"
+              className="ghost"
+              whileTap={{ scale: 0.9 }}
+              disabled={taken}
+              aria-pressed={!!owner?.me}
+              aria-label={CRITTER_NAMES[lang][kind]}
+              onClick={() => !owner?.me && onPick(i)}
+              style={{ padding: "8px 4px", display: "grid", placeItems: "center", borderColor: owner?.me ? PLAYER_COLORS[i] : undefined, borderWidth: owner?.me ? 3 : undefined, opacity: taken ? 0.25 : 1 }}
+            >
+              <Critter kind={kind} color={PLAYER_COLORS[i]} size={56} />
+            </motion.button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

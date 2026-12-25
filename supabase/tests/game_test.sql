@@ -52,7 +52,15 @@ insert into pg_temp.t_match values
   ('dinosaur', 'en', 'T-Rex', 'tyrannosaurus'), ('car-italy', 'it', 'Lamborgini', 'lamborghini'), ('car-italy', 'en', 'BMW', null),
   ('river-europe', 'pt', 'Tejo', 'tagus'), ('god-norse', 'en', 'Odin', 'odin'), ('cheese', 'pt', 'Queijo da Serra', 'serra-da-estrela'),
   ('capital-sub-south-america', 'en', 'Lima', 'PER'), ('capital-sub-south-america', 'en', 'Paris', null),
-  ('borders-ita', 'pt', 'Suíça', 'CHE'), ('element-alkali', 'en', 'Sodium', 'Na'), ('landlocked-europe', 'it', 'Austria', 'AUT');
+  ('borders-ita', 'pt', 'Suíça', 'CHE'), ('element-alkali', 'en', 'Sodium', 'Na'), ('landlocked-europe', 'it', 'Austria', 'AUT'),
+  -- fashion and brands
+  ('fashion-luxury', 'it', 'Dolce e Gabbana', 'dolce-gabbana'), ('fashion-chain', 'pt', 'Zara', 'zara'), ('fashion-chain', 'en', 'H&M', 'h-m'),
+  ('fashion-italian', 'en', 'Balenciaga', null), ('fashion-sport', 'en', 'Addidas', 'adidas'), ('beauty-brand', 'en', 'Loreal', 'l-oreal'),
+  ('clothing', 'pt', 'Calças', 'trousers'), ('clothing', 'it', 'Gonna', 'skirt'), ('footwear', 'pt', 'Ténis', 'trainers'), ('fabric', 'it', 'Seta', 'silk'),
+  ('airline-lowcost', 'en', 'Ryan air', 'ryanair'), ('football-italy', 'pt', 'Juventus', 'juventus'), ('football-champions', 'en', 'Arsenal', null),
+  ('dog-breed', 'pt', 'Pastor alemão', 'german-shepherd'), ('video-game', 'en', 'GTA', 'grand-theft-auto'),
+  -- answers players gave that should count
+  ('instrument-wind', 'it', 'Ocarina', 'ocarina'), ('body-organ', 'it', 'Ovaie', 'ovary'), ('country-sub-western-europe', 'en', 'Portugal', 'PRT'), ('sport-water', 'it', 'Sci d''acqua', 'water-skiing');
 
 do $$
 declare
@@ -81,7 +89,7 @@ begin
   end loop;
 
   -- 3. Content integrity
-  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 150, 'at least 150 live prompts');
+  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 215, 'at least 215 live prompts');
   perform pg_temp.check((select count(distinct category) from public.prompts where status = 'live') >= 8, 'at least 8 categories');
   perform pg_temp.check(not exists (
     select 1 from public.prompts p cross join public.languages l
@@ -221,6 +229,59 @@ begin
   perform pg_temp.check(jsonb_array_length(o) = 3, 'summary has every player');
   perform pg_temp.check((select (e->>'duplicates')::int from jsonb_array_elements(o) e where e->>'nickname' = 'Ana') = 1, 'summary counts duplicates');
   perform pg_temp.check((select (e->>'misses')::int from jsonb_array_elements(o) e where e->>'nickname' = 'Carl') = 2, 'summary counts misses and skipped rounds');
+
+  -- Rooms that last: animals, removing players, ending early, rematch
+  perform pg_temp.check((select count(distinct e->>'critter') from jsonb_array_elements(st->'players') e) = 3, 'every player has their own animal');
+  st := public.dc_room_rematch(v_code, secret);
+  perform pg_temp.check(st->'room'->>'status' = 'lobby' and st->'room'->>'code' = v_code, 'rematch keeps the code');
+  perform pg_temp.check(jsonb_array_length(st->'players') = 3 and jsonb_typeof(st->'round') = 'null', 'rematch keeps the players, not the rounds');
+  perform pg_temp.check(public.dc_room_rematch(v_code, secret)->'room'->>'status' = 'lobby', 'pressing play again twice is harmless');
+  begin
+    perform public.dc_room_join(v_code, '00000000-0000-4000-8000-00000000eeee', 'ana', 'en');
+    perform pg_temp.check(false, 'same name should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'name_taken', 'names are unique in a room');
+  end;
+  i := (select (e->>'critter')::int from jsonb_array_elements(st->'players') e where e->>'nickname' = 'Bruno');
+  begin
+    perform public.dc_room_pick(v_code, p, i);
+    perform pg_temp.check(false, 'taken animal should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'critter_taken', 'an animal has one owner');
+  end;
+  i := (select g from generate_series(0, 11) g where g not in (select (e->>'critter')::int from jsonb_array_elements(st->'players') e) limit 1);
+  o := public.dc_room_pick(v_code, p, i);
+  perform pg_temp.check((select (e->>'critter')::int from jsonb_array_elements(o->'players') e where (e->>'me')::boolean) = i, 'picking a free animal');
+  perform public.dc_room_start_round(v_code, secret);
+  begin
+    perform public.dc_room_pick(v_code, p, 0);
+    perform pg_temp.check(false, 'picking mid-game should fail');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'not_in_lobby', 'no animal swaps mid-game');
+  end;
+  o := public.dc_room_kick(v_code, secret, 'Carl');
+  perform pg_temp.check(jsonb_array_length(o->'players') = 2, 'host can remove a player');
+  begin
+    perform public.dc_room_submit(v_code, '00000000-0000-4000-8000-00000000cccc', 'x');
+    perform pg_temp.check(false, 'removed player should not answer');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'not_in_room', 'removed player cannot answer');
+  end;
+  perform public.dc_room_submit(v_code, p, 'x');
+  begin
+    perform public.dc_room_end_round(v_code, gen_random_uuid());
+    perform pg_temp.check(false, 'only the host ends a round');
+  exception when others then
+    perform pg_temp.check(sqlerrm = 'not_host', 'only the host ends a round');
+  end;
+  perform pg_temp.check((public.dc_room_end_round(v_code, secret)->'round'->>'revealed')::boolean, 'host can end a round early');
+  perform public.dc_room_leave(v_code, q);
+  perform pg_temp.check(jsonb_array_length(public.dc_room_state(v_code)->'players') = 1, 'a player can leave');
+  perform pg_temp.check(jsonb_array_length(public.dc_room_join(v_code, q, 'Bruno', 'it')->'players') = 2, 'and come back');
+  perform public.dc_room_start_round(v_code, secret);
+  perform public.dc_room_submit(v_code, p, 'x');
+  perform public.dc_room_submit(v_code, q, 'y');
+  perform pg_temp.check((public.dc_room_reveal(v_code, secret)->'round'->>'revealed')::boolean, 'the round ends without waiting for a removed player');
 
   -- 7. Security: clients cannot read answers or call internal functions
   set local role anon;

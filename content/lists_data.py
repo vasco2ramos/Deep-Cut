@@ -69,6 +69,7 @@ Sloth|Preguiça|Bradipo|Bicho-preguiça|mammal
 Armadillo|Tatu|Armadillo||mammal
 Anteater|Papa-formigas|Formichiere|Tamanduá|mammal
 Platypus|Ornitorrinco|Ornitorinco||mammal
+Opossum|Opossum|Opossum|Possum;Gambá-comum|mammal;forest
 Whale|Baleia|Balena|Blue whale|mammal;sea
 Dolphin|Golfinho|Delfino||mammal;sea
 Seal|Foca|Foca||mammal;sea
@@ -431,6 +432,7 @@ Harmonica|Harmónica|Armonica|Gaita de boca;Mouth organ|wind
 Bagpipes|Gaita de foles|Cornamusa|Zampogna|wind
 Piccolo|Flautim|Ottavino||wind
 Didgeridoo|Didgeridoo|Didgeridoo||wind
+Ocarina|Ocarina|Ocarina||wind
 Pan flute|Flauta de Pã|Flauto di Pan|Panpipes|wind
 Drums|Bateria|Batteria|Drum;Drum kit|percussion
 Xylophone|Xilofone|Xilofono||percussion
@@ -471,6 +473,8 @@ Softball|Softbol|Softball||ball
 Lacrosse|Lacrosse|Lacrosse||ball
 Polo|Polo|Polo||ball
 Netball|Netball|Netball||ball
+Australian football|Futebol australiano|Football australiano|Aussie rules;AFL|ball
+Gaelic football|Futebol gaélico|Calcio gaelico||ball
 Futsal|Futsal|Calcio a 5|Futebol de salão|ball
 Skiing|Esqui|Sci|Alpine skiing|winter
 Snowboarding|Snowboard|Snowboard||winter
@@ -491,7 +495,8 @@ Sailing|Vela|Vela||water
 Rowing|Remo|Canottaggio||water
 Canoeing|Canoagem|Canoa||water
 Kayaking|Caiaque|Kayak|Kayak|water
-Water skiing|Esqui aquático|Sci nautico||water
+Water skiing|Esqui aquático|Sci nautico|Sci d'acqua;Sci sull'acqua;Waterskiing|water
+Wakeboarding|Wakeboard|Wakeboard||water
 Windsurfing|Windsurf|Windsurf||water
 Kitesurfing|Kitesurf|Kitesurf||water
 Karate|Karaté|Karate|Caratê|martial
@@ -536,17 +541,22 @@ Cypress|Cipreste|Cipresso||
 Fir|Abeto|Abete||
 Spruce|Espruce|Abete rosso|Picea|
 Palm|Palmeira|Palma|Palm tree|
-Olive tree|Oliveira|Ulivo|Olivo|
+Olive tree|Oliveira|Ulivo|Olivo;Olive|
 Cork oak|Sobreiro|Sughera||
 Eucalyptus|Eucalipto|Eucalipto||
 Poplar|Choupo|Pioppo||
 Sequoia|Sequoia|Sequoia|Redwood|
 Baobab|Embondeiro|Baobab|Baobá|
 Magnolia|Magnólia|Magnolia||
-Cherry tree|Cerejeira|Ciliegio||
-Apple tree|Macieira|Melo||
-Orange tree|Laranjeira|Arancio||
-Fig tree|Figueira|Fico||
+Cherry tree|Cerejeira|Ciliegio|Cherry;Cherry blossom|
+Apple tree|Macieira|Melo|Apple|
+Orange tree|Laranjeira|Arancio|Orange|
+Lemon tree|Limoeiro|Limone|Lemon|
+Pear tree|Pereira|Pero|Pear|
+Peach tree|Pessegueiro|Pesco|Peach|
+Almond tree|Amendoeira|Mandorlo|Almond|
+Osmanthus|Osmanto|Osmanto||
+Fig tree|Figueira|Fico|Fig|
 Walnut|Nogueira|Noce||
 Hazel|Aveleira|Nocciolo||
 Linden|Tília|Tiglio|Lime tree|
@@ -752,7 +762,7 @@ Zeus|Zeus|Zeus||greek
 Hera|Hera|Era||greek
 Poseidon|Poseidon|Poseidone|Posídon|greek
 Athena|Atena|Atena|Athene|greek
-Apollo|Apolo|Apollo||greek;roman
+Apollo|Apolo|Apollo|Apollon|greek;roman
 Artemis|Ártemis|Artemide||greek
 Ares|Ares|Ares||greek
 Aphrodite|Afrodite|Afrodite||greek
@@ -1301,6 +1311,9 @@ Oesophagus|Esófago|Esofago|Esophagus;Esôfago|organ
 Uterus|Útero|Utero|Womb|organ
 Larynx|Laringe|Laringe||organ
 Tongue|Língua|Lingua||organ
+Ovary|Ovário|Ovaia|Ovaries;Ovários;Ovaie|organ
+Testicle|Testículo|Testicolo|Testicles;Testículos;Testicoli|organ
+Prostate|Próstata|Prostata||organ
 Eye|Olho|Occhio||organ
 Skull|Crânio|Cranio||bone
 Femur|Fémur|Femore|Fêmur|bone
