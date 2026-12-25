@@ -17,22 +17,21 @@ const item = (i: number) => ({
 
 // A looping demo trip for the hero: a few steps with a shortcut thrown in.
 const DEMO = [
-  { add: 25, tier: 2 },
-  { add: 10, tier: 1 },
-  { add: 100, tier: 5 },
-  { add: 50, tier: 3 },
-  { add: 75, tier: 4 },
-  { add: 10, tier: 1 },
+  { points: 25, tier: 2 },
+  { points: 10, tier: 1 },
+  { points: 100, tier: 5 },
+  { points: 50, tier: 3 },
+  { points: 75, tier: 4 },
+  { points: 10, tier: 1 },
 ];
 
 function useDemoTrip() {
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setStep((s) => (s + 1) % (DEMO.length + 1)), 1900);
+    const id = setInterval(() => setStep((s) => (s + 1) % (DEMO.length + 1)), 3000);
     return () => clearInterval(id);
   }, []);
-  const score = DEMO.slice(0, step).reduce((a, d) => a + d.add, 0);
-  return { score, tier: step ? DEMO[step - 1].tier : null };
+  return DEMO.slice(0, step);
 }
 
 export default function Home() {
@@ -57,8 +56,8 @@ export default function Home() {
         <p className="muted" style={{ marginTop: 14 }}>{t.tagline}</p>
       </motion.div>
 
-      <motion.div {...item(1)} className="panel" style={{ padding: "8px 10px 4px" }}>
-        <Journey score={demo.score} max={300} lastTier={demo.tier} labels={{ start: t.startLabel, finish: t.finish, shortcut: t.shortcut }} />
+      <motion.div {...item(1)} >
+        <Journey steps={demo} max={300} labels={{ start: t.startLabel, finish: t.finish, shortcut: t.shortcut }} />
       </motion.div>
 
       <motion.div {...item(2)} className="langs">

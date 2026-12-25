@@ -3,7 +3,8 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Confetti, CountUp, tierColor } from "@/components/anim";
-import { CRITTER_NAMES, Critter, CottageG, Crown, TreeG } from "@/components/Critters";
+import { CRITTER_NAMES, Critter, Crown } from "@/components/Critters";
+import { GrandmasCottage } from "@/components/ForestArt";
 import { RouteSign } from "@/components/icons";
 import type { PlayerSummary } from "@/lib/client";
 import type { Cast } from "@/lib/cast";
@@ -49,7 +50,7 @@ const AWARD_ICON: Record<AwardKey, { outcome: "scored" | "duplicate" | "no_match
 };
 
 const PODIUM = [
-  { height: 230, delay: 1.7, bg: "var(--t5)", size: 170 },
+  { height: 235, delay: 1.7, bg: "var(--t5)", size: 170 },
   { height: 170, delay: 1.0, bg: "var(--t3)", size: 130 },
   { height: 135, delay: 0.4, bg: "var(--moss)", size: 130 },
 ];
@@ -63,7 +64,7 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
       <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 14 }} style={{ display: "flex", alignItems: "center", gap: 18 }}>
-        <svg width="88" height="72" viewBox="-50 -66 100 80" aria-hidden><CottageG x={0} y={6} s={1.2} /></svg>
+        <svg width="132" height="116" viewBox="-104 -176 208 184" style={{ overflow: "visible" }} aria-hidden><GrandmasCottage x={0} y={0} id="fin" /></svg>
         <h1 style={{ fontSize: 60 }}>{t.finale}</h1>
       </motion.div>
 
@@ -71,8 +72,7 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, position: "relative" }}>
           <Burst delay={PODIUM[0].delay + 1.2} />
           <div style={{ width: "100%" }}>
-            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 16 }}>
-              <svg width="80" height="110" viewBox="-24 -60 48 66" aria-hidden><TreeG x={0} y={0} kind={0} /></svg>
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 22 }}>
               {podium.map((p) => {
                 const place = rows.indexOf(p);
                 const c = cast.get(p.nickname);
@@ -84,35 +84,27 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
                         <Crown size={70} />
                       </motion.div>
                     )}
-                    {/* drop in, squash on landing */}
+                    {/* climbs up onto the stump */}
                     <motion.div
-                      style={{ originY: 1 }}
-                      initial={{ y: -260, opacity: 0, scaleY: 1.15, scaleX: 0.9 }}
-                      animate={{ y: 0, opacity: 1, scaleY: [1.15, 1.15, 0.7, 1.08, 1], scaleX: [0.9, 0.9, 1.22, 0.96, 1] }}
-                      transition={{
-                        y: { delay: delay + 0.5, duration: 0.42, ease: "easeIn" },
-                        opacity: { delay: delay + 0.5, duration: 0.1 },
-                        default: { delay: delay + 0.5, duration: 0.85, times: [0, 0.48, 0.58, 0.8, 1] },
-                      }}
+                      style={{ originY: 1, marginBottom: -16, position: "relative", zIndex: 1 }}
+                      initial={{ y: 70, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      transition={{ y: { delay: delay + 0.5, type: "spring", stiffness: 260, damping: 15 }, opacity: { delay: delay + 0.5, duration: 0.15 } }}
                     >
                       {c && <Critter kind={c.critter} color={c.color} size={size} />}
                     </motion.div>
-                    <motion.div
-                      initial={{ height: 0 }}
-                      animate={{ height }}
-                      transition={{ delay, duration: 0.5, ease: [0.2, 0.9, 0.3, 1.1] }}
-                      style={{ width: "100%", background: bg, borderRadius: "16px 16px 0 0", border: "3px solid #3b2a1e", borderBottom: 0, color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 12, overflow: "hidden" }}
-                    >
-                      <span className="display" style={{ fontSize: 52, fontWeight: 700, lineHeight: 1 }}>{place + 1}</span>
-                      <span className="display" style={{ fontSize: 26, fontWeight: 600 }}>{p.nickname}</span>
-                      <span className="display" style={{ fontSize: 21 }}><CountUp value={p.score} /> km</span>
+                    <motion.div className="stump" initial={{ height: 26 }} animate={{ height }} transition={{ delay, duration: 0.5, ease: [0.2, 0.9, 0.3, 1.1] }}>
+                      <span className="stump-top" />
+                      <div className="stump-sign" style={{ borderTopColor: bg }}>
+                        <span className="display" style={{ fontSize: 25, fontWeight: 650, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: bg, marginRight: 7 }}>{place + 1}</span>{p.nickname}</span>
+                        <span className="display" style={{ fontSize: 21 }}><CountUp value={p.score} /> km</span>
+                      </div>
                     </motion.div>
                   </div>
                 );
               })}
-              <svg width="80" height="110" viewBox="-24 -60 48 66" aria-hidden><TreeG x={0} y={0} kind={1} /></svg>
             </div>
-            <div style={{ height: 14, background: "#7a5233", borderRadius: 8, border: "3px solid #3b2a1e" }} />
+            <div className="stump-grass" />
           </div>
 
           {rest.length > 0 && (

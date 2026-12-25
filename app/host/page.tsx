@@ -59,10 +59,10 @@ function Host() {
 
   const t = T[lang];
   return (
-    <div className="tv" style={tvScale}>
+    <div className="tv" style={{ ...tvScale, alignItems: "center", justifyContent: "center", textAlign: "center" }}>
       <h1 style={{ margin: 0 }}><Logo size={84} animate /></h1>
       <p className="muted" style={{ fontSize: 22 }}>{t.hostIntro}</p>
-      <div className="panel" style={{ maxWidth: 560 }}>
+      <div className="panel" style={{ width: "100%", maxWidth: 620, padding: 28, gap: 16 }}>
         <span className="small muted">{t.language}</span>
         <div className="langs">
           {LANGS.map((l) => (
@@ -267,7 +267,7 @@ function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onSta
   const cast = castOf(state.players);
   const url = typeof window !== "undefined" ? `${location.origin}/join?code=${state.room.code}` : "";
   useEffect(() => {
-    if (url) QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#14110f", light: "#f3ece4" } }).then(setQr);
+    if (url) QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#14110f", light: "#fffaf0" } }).then(setQr);
   }, [url]);
 
   return (
@@ -294,8 +294,8 @@ function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onSta
               <motion.div
                 key={p.nickname}
                 layout
-                initial={{ y: -80, opacity: 0, scaleY: 1.2 }}
-                animate={{ y: 0, opacity: 1, scaleY: 1 }}
+                initial={{ x: -60, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
                 transition={{ type: "spring", stiffness: 380, damping: 15 }}
                 exit={{ scale: 0, opacity: 0 }}
                 style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
@@ -352,7 +352,7 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
   }, [deadline]);
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 26 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 40, minHeight: 190 }}>
+      <div className="panel" style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 40, minHeight: 190, padding: "16px 44px" }}>
         <TimerRing deadline={deadline} total={r.timer_s} size={160} />
         <WordReveal text={r.prompt} className="tv-prompt" />
       </div>
@@ -362,7 +362,7 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
             key={p.nickname}
             className="chip"
             initial={false}
-            animate={p.answered ? { backgroundColor: "#2f5d3a", color: "#ffffff", y: [0, -14, 0] } : { backgroundColor: "#fffaf0", color: "#2b2118", y: 0 }}
+            animate={p.answered ? { backgroundColor: "#8cc46a", color: "#1d3312", y: [0, -6, 0] } : { backgroundColor: "#fffaf0", color: "#2b2118", y: 0 }}
             transition={{ duration: 0.35 }}
             style={{ paddingLeft: 10, fontSize: crowd ? 28 : 22 }}
           >

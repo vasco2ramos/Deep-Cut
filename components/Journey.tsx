@@ -1,194 +1,94 @@
 "use client";
 
-import { animate, motion } from "motion/react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { CottageG, HutG, MushroomG, RedHoodG, TreeG } from "@/components/Critters";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { RouteSign } from "@/components/icons";
+import { RedHoodG } from "@/components/Critters";
+import { Board, Flag, RopeBridge, Tunnels, soloTrip } from "@/components/Woods";
+import { H, W, ground } from "@/components/ForestArt";
 
-const ROAD = "M24 96 C64 96 70 40 110 40 S150 100 190 96 S236 34 270 38 S310 92 336 80";
-const W = 360;
-const H = 132;
+export type Step = { tier: number | null; points: number };
 
-const LEAP = 30; // how high a shortcut arcs
-
-type Pt = { x: number; y: number };
-
-/** A point on the leap from a to b, t from 0 to 1. */
-const leapAt = (a: Pt, b: Pt, t: number): Pt => ({
-  x: a.x + (b.x - a.x) * t,
-  y: a.y + (b.y - a.y) * t - 4 * LEAP * t * (1 - t),
-});
+// The painted strip in public/forest-strip.webp, and how much of it shows at once.
+const TOP = 180;
+const TALL = H - 230;
+const VIEW = 720;
 
 /**
- * A forest path from home to Grandma's cottage. Distance travelled = score.
- * When the latest answer was rare (tier >= 3) the traveller leaps straight
- * across instead of following the path, which is the whole idea of a "deep cut".
- * Movement is written straight to the SVG, so React doesn't render every frame.
+ * One traveller's trip through the forest, home to Grandma's: the same place as
+ * on the TV, seen closer, with the camera walking along. Common answers stay on
+ * the road; rare ones take the ridge, a bridge or a tunnel. What was built on
+ * the way stays there until the trip is over.
  */
-export function Journey({
-  score,
-  max,
-  lastTier,
-  labels,
-}: {
-  score: number;
+export function Journey({ steps, max, labels }: {
+  steps: Step[]; // every answer so far
   max: number;
-  lastTier?: number | null;
   labels: { start: string; finish: string; shortcut: string };
 }) {
-  const pathRef = useRef<SVGPathElement>(null);
-  const travellerRef = useRef<SVGGElement>(null);
-  const bodyRef = useRef<SVGGElement>(null);
-  const prev = useRef<number | null>(null);
-  const [cut, setCut] = useState<{ from: Pt; to: Pt; id: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const path = pathRef.current;
-    if (!path) return;
-    const len = path.getTotalLength();
-    const on = (f: number): Pt => path.getPointAtLength(Math.max(0, Math.min(1, f)) * len);
-    const place = (p: Pt) => travellerRef.current?.setAttribute("transform", `translate(${p.x} ${p.y - 12})`);
-    const paint = (f: number) => path.setAttribute("stroke-dasharray", `${f * len} ${len}`);
-
-    const to = score / max;
-    const from = prev.current ?? to;
-    prev.current = to;
-    const running: { stop: () => void }[] = [];
-
-    if (to <= from) {
-      // First render, no gain, or a new trip: no walking backwards.
-      setCut(null);
-      place(on(to));
-      paint(to);
-      return;
-    }
-
-    if ((lastTier ?? 0) >= 3) {
-      const a = on(from);
-      const b = on(to);
-      setCut({ from: a, to: b, id: score });
-      place(a);
-      paint(from);
-      running.push(
-        animate(0, 1, {
-          delay: 0.35,
-          duration: 0.8,
-          ease: "linear",
-          onUpdate: (t) => place(leapAt(a, b, t)),
-          // The trail catches up after landing, so the cut reads clearly against the path.
-          onComplete: () => running.push(animate(from, to, { duration: 0.5, onUpdate: paint })),
-        }),
-      );
-      if (bodyRef.current)
-        running.push(
-          animate(
-            bodyRef.current,
-            { scaleY: [1, 0.72, 1.16, 1, 0.74, 1], scaleX: [1, 1.18, 0.9, 1, 1.18, 1] },
-            { duration: 1.4, times: [0, 0.2, 0.34, 0.6, 0.86, 1] },
-          ),
-        );
-    } else {
-      setCut(null);
-      running.push(
-        animate(from, to, {
-          delay: 0.1,
-          duration: 0.9,
-          ease: "easeInOut",
-          onUpdate: (f) => {
-            place(on(f));
-            paint(f);
-          },
-        }),
-      );
-    }
-    return () => running.forEach((r) => r.stop());
+  // Only an answer that comes in while watching is travelled; the rest has already happened.
+  const seen = useRef(steps.length);
+  const fresh = steps.length === seen.current + 1;
+  useEffect(() => {
+    seen.current = steps.length;
+  }, [steps.length]);
+  const [playing, setPlaying] = useState(0);
+  const now = fresh || playing === steps.length;
+  useEffect(() => {
+    if (fresh) setPlaying(steps.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [score, max]);
+  }, [steps.length]);
 
-  const dots = cut ? Math.max(6, Math.round(Math.hypot(cut.to.x - cut.from.x, LEAP) / 7)) : 0;
+  const { trip, built, x } = soloTrip(steps, max, now && steps.length > 0);
+  const score = steps.reduce((a, s) => a + s.points, 0);
+  const look = (at: number) => `${((-Math.min(W - VIEW, Math.max(0, at - VIEW * 0.42)) / W) * 100).toFixed(2)}%`;
+  const tier = trip?.tier ?? 0;
+  const from = trip ? trip.pts[0] : { x, y: ground(x) };
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxHeight: 150 }} role="img" aria-label={`${score} / ${max}`}>
-      {/* scenery: a little forest the path winds through */}
-      <g>
-        <path d="M0 124 Q90 110 180 122 T360 116 V132 H0z" fill="#cfe2b3" />
-        {[[70, 66, 0], [150, 70, 1], [206, 64, 0], [128, 128, 2], [250, 128, 1], [300, 60, 2], [104, 30, 1], [236, 30, 0]].map(([x, y, k], i) => (
-          <TreeG key={i} x={x} y={y} s={0.42} kind={k} />
-        ))}
-        <MushroomG x={60} y={120} s={0.7} />
-        <MushroomG x={318} y={124} s={0.6} />
-      </g>
+    <div className="journey" role="img" aria-label={`${score} / ${max} km`}>
+      <motion.div
+        className="journey-strip"
+        style={{ width: `${(W / VIEW) * 100}%`, aspectRatio: `${W} / ${TALL}` }}
+        initial={false}
+        animate={{ x: look(x) }}
+        transition={trip ? { delay: trip.at, duration: trip.dur + 0.2, ease: "easeInOut" } : { duration: 0.8 }}
+      >
+        <svg key={steps.length} viewBox={`0 ${TOP} ${W} ${TALL}`} width="100%" height="100%" style={{ display: "block" }}>
+          <Board x={64} y={ground(64) + 48} text={labels.start} />
+          <Board x={1392} y={ground(1392) + 48} text={labels.finish} />
+          <Tunnels id="solo" old={built.filter((b) => b.tier === 5).map((b) => b.pts)} now={trip && tier === 5 ? [trip] : []} s={1.1} />
+          {built.filter((b) => b.tier === 4).map((b, i) => <RopeBridge key={i} pts={b.pts} />)}
+          {built.map((b, i) => <Flag key={i} x={b.pts[b.pts.length - 1].x} color="#d23c2f" />)}
+          {trip && tier === 4 && <RopeBridge pts={trip.pts} at={trip.at - 0.8} />}
 
-      {/* road */}
-      <path d={ROAD} fill="none" stroke="#c9ad7d" strokeWidth="16" strokeLinecap="round" />
-      <path d={ROAD} fill="none" stroke="var(--road)" strokeWidth="13" strokeLinecap="round" />
-      <path
-        ref={pathRef}
-        d={ROAD}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeDasharray="0 1000"
-        opacity="0.9"
-      />
-
-      {/* shortcut: dotted in as the traveller flies */}
-      {cut && (
-        <g key={cut.id}>
-          {Array.from({ length: dots + 1 }, (_, k) => {
-            const p = leapAt(cut.from, cut.to, k / dots);
-            return (
-              <motion.circle
-                key={k}
-                cx={p.x}
-                cy={p.y}
-                r="1.9"
-                fill="var(--t5)"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.35 + (0.8 * k) / dots, duration: 0.08 }}
-              />
-            );
-          })}
-          <motion.text
-            // Beside the leap, on whichever side has room, so it never covers the traveller.
-            x={cut.to.x < W / 2 ? cut.to.x + 58 : cut.from.x - 48}
-            y={18}
-            textAnchor="middle"
-            fontSize="13"
-            fontWeight="700"
-            fill="var(--t5)"
-            stroke="#fffaf0"
-            strokeWidth="4"
-            paintOrder="stroke"
-            style={{ fontFamily: "Fredoka Variable, sans-serif" }}
-            initial={{ opacity: 0, scale: 0.5 }}
-            animate={{ opacity: [0, 1, 1, 0], scale: [0.5, 1.1, 1, 1] }}
-            transition={{ delay: 0.6, duration: 2, times: [0, 0.12, 0.8, 1] }}
+          <motion.g
+            initial={{ x: from.x, y: from.y }}
+            animate={trip ? { x: trip.path.map((p) => p.x), y: trip.path.map((p) => p.y) } : { x, y: ground(x) }}
+            transition={trip ? { delay: trip.at, duration: trip.dur, ease: "linear" } : { duration: 0 }}
           >
-            {labels.shortcut}
-          </motion.text>
-        </g>
-      )}
-
-      {/* home and Grandma's cottage */}
-      <g>
-        <HutG x={24} y={92} s={0.55} />
-        <text x="24" y="122" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">{labels.start}</text>
-      </g>
-      <g>
-        <CottageG x={338} y={78} s={0.5} />
-        <text x="338" y="102" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--text)">{labels.finish}</text>
-      </g>
-
-      {/* traveller: a little red hood with a basket */}
-      <g ref={travellerRef} transform="translate(24 84)">
-        <motion.g animate={{ y: [0, -2.5, 0] }} transition={{ duration: 0.6, repeat: Infinity, ease: "easeInOut" }}>
-          <g ref={bodyRef} style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
-            <RedHoodG scale={0.5} />
-          </g>
-        </motion.g>
-      </g>
-    </svg>
+            <motion.g
+              style={{ originX: 0.5, originY: 1 }}
+              animate={trip && trip.pts[0].x !== x ? { rotate: [0, ...Array.from({ length: 12 }, (_, k) => (k % 2 ? -5 : 5)), 0], y: [0, ...Array.from({ length: 12 }, (_, k) => (k % 2 ? 0 : -5)), 0] } : undefined}
+              transition={trip ? { delay: trip.at, duration: trip.dur, ease: "linear" } : undefined}
+            >
+              <g transform="translate(0 -31)"><RedHoodG scale={1.15} /></g>
+            </motion.g>
+          </motion.g>
+        </svg>
+      </motion.div>
+      <AnimatePresence>
+        {trip && tier >= 3 && (
+          <motion.span
+            key={steps.length}
+            className="journey-note"
+            initial={{ opacity: 0, y: -14 }}
+            animate={{ opacity: [0, 1, 1, 0], y: [-14, 0, 0, -6] }}
+            transition={{ delay: 0.2, duration: trip.at + trip.dur + 1, times: [0, 0.1, 0.9, 1] }}
+          >
+            <RouteSign outcome="scored" tier={tier} size={26} animate={false} /> {labels.shortcut}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

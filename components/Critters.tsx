@@ -277,68 +277,6 @@ export function RedHoodG({ scale = 1 }: { scale?: number }) {
   );
 }
 
-export function TreeG({ x, y, s = 1, kind = 0 }: { x: number; y: number; s?: number; kind?: number }) {
-  const t = `translate(${x} ${y}) scale(${s})`;
-  if (kind % 3 === 0)
-    return (
-      <g transform={t} stroke={INK} strokeWidth={2.2} strokeLinejoin="round">
-        <rect x={-4} y={-6} width={8} height={14} fill="#7a5233" />
-        <path d="M0 -50 L18 -18 L10 -18 L22 0 L-22 0 L-10 -18 L-18 -18 Z" fill="#2f5d3a" />
-      </g>
-    );
-  if (kind % 3 === 1)
-    return (
-      <g transform={t} stroke={INK} strokeWidth={2.2}>
-        <rect x={-4} y={-10} width={8} height={18} fill="#7a5233" />
-        <circle cx={0} cy={-24} r={18} fill="#4d8a4a" />
-        <circle cx={-6} cy={-28} r={3} fill="#e5484d" stroke="none" />
-        <circle cx={7} cy={-20} r={3} fill="#e5484d" stroke="none" />
-      </g>
-    );
-  return (
-    <g transform={t} stroke={INK} strokeWidth={2.2}>
-      <path d="M-14 6 Q-16 -6 -6 -6 Q-8 -16 4 -14 Q14 -14 12 -4 Q20 0 14 6 Z" fill="#6c9a4a" />
-    </g>
-  );
-}
-
-export function MushroomG({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} stroke={INK} strokeWidth={2}>
-      <rect x={-3} y={-6} width={6} height={8} rx={2} fill="#f4ecdc" />
-      <path d="M-10 -5 Q0 -18 10 -5 Z" fill="#d23c2f" />
-      <circle cx={-3} cy={-9} r={1.6} fill="#fff" stroke="none" />
-      <circle cx={4} cy={-8} r={1.4} fill="#fff" stroke="none" />
-    </g>
-  );
-}
-
-/** Grandma's cottage: the finish line of every trip. */
-export function CottageG({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} stroke={INK} strokeWidth={2.4} strokeLinejoin="round">
-      <rect x={14} y={-56} width={9} height={18} fill="#9a6b45" />
-      <rect x={-26} y={-30} width={52} height={36} fill="#f2e3c4" />
-      <path d="M-34 -28 L0 -58 L34 -28 Z" fill="#a8432f" />
-      <rect x={-7} y={-14} width={14} height={20} rx={7} fill="#7a5233" />
-      <rect x={-21} y={-22} width={10} height={10} fill="#ffd77a" />
-      <rect x={11} y={-22} width={10} height={10} fill="#ffd77a" />
-      <circle cx={4} cy={-3} r={1.4} fill={INK} />
-    </g>
-  );
-}
-
-/** The little house you start from. */
-export function HutG({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} stroke={INK} strokeWidth={2.4} strokeLinejoin="round">
-      <rect x={-18} y={-22} width={36} height={28} fill="#d9c09a" />
-      <path d="M-24 -20 L0 -42 L24 -20 Z" fill="#6c9a4a" />
-      <rect x={-5} y={-10} width={10} height={16} rx={5} fill="#7a5233" />
-    </g>
-  );
-}
-
 export function LeafBurstG({ n = 8, r = 40 }: { n?: number; r?: number }) {
   const colors = ["#d23c2f", "#e8742c", "#f3a531", "#6c9a4a", "#2f5d3a"];
   return (
