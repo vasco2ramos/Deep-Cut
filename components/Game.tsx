@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Confetti, CountUp, TierBars, TimerRing, WordReveal, tierColor } from "@/components/anim";
+import { useCallback, useEffect, useState } from "react";
+import { AnswerForm } from "@/components/AnswerForm";
+import { Confetti, CountUp, TierBars, tierColor } from "@/components/anim";
 import { CategoryIcon, RouteSign } from "@/components/icons";
 import { Journey } from "@/components/Journey";
 import { LogoMark } from "@/components/Logo";
@@ -102,7 +103,7 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
     try {
       const result = await api.submit(state.play_id, prompt.idx, text);
       sound?.outcome(result.outcome, result.tier);
-      if ((result.tier ?? 0) >= 3 && result.outcome === "scored") setTimeout(() => sound?.whoosh(), 450);
+      if ((result.tier ?? 0) >= 3 && result.outcome === "scored") setTimeout(() => sound?.whoosh(), 350);
       setPhase({ kind: "answered", state: result.state, result, prompt });
     } catch (e) {
       if ((e as Error).message.includes("already_answered")) return load();
@@ -165,7 +166,19 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
           )}
 
           {phase.kind === "playing" && (
-            <PromptCard t={t} prompt={phase.prompt} deadline={phase.deadline} onSubmit={(text) => submit(phase.state, phase.prompt, text)} />
+            <AnswerForm
+              prompt={phase.prompt.prompt}
+              deadline={phase.deadline}
+              total={phase.prompt.timer_s}
+              placeholder={t.answerPlaceholder}
+              submitLabel={t.submit}
+              header={<CategoryChip t={t} category={phase.prompt.category} />}
+              ticks
+              onSubmit={async (text) => {
+                await submit(phase.state, phase.prompt, text);
+                return true; // a failure shows the error card, which can resume the trip
+              }}
+            />
           )}
 
           {phase.kind === "answered" && (
@@ -195,66 +208,6 @@ function CategoryChip({ t, category }: { t: Dict; category?: string }) {
     <span className="pill" style={{ alignSelf: "flex-start" }}>
       <CategoryIcon category={category} size={16} /> {t.categories[category] ?? category}
     </span>
-  );
-}
-
-function PromptCard({ t, prompt, deadline, onSubmit }: { t: Dict; prompt: OpenedPrompt; deadline: number; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState("");
-  const sent = useRef(false);
-  const textRef = useRef(text);
-  textRef.current = text;
-
-  const send = useCallback(
-    (value: string) => {
-      if (sent.current) return;
-      sent.current = true;
-      onSubmit(value);
-    },
-    [onSubmit],
-  );
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (Date.now() >= deadline) send(textRef.current);
-    }, 200);
-    const tick = setInterval(() => {
-      const left = Math.ceil((deadline - Date.now()) / 1000);
-      if (left > 0 && left <= 5 && !sent.current) sound?.tick(left <= 2);
-    }, 1000);
-    return () => {
-      clearInterval(id);
-      clearInterval(tick);
-    };
-  }, [deadline, send]);
-
-  return (
-    <div className="panel" style={{ gap: 16 }}>
-      <div className="row">
-        <CategoryChip t={t} category={prompt.category} />
-        <TimerRing deadline={deadline} total={prompt.timer_s} size={60} />
-      </div>
-      <WordReveal text={prompt.prompt} />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(text);
-        }}
-        style={{ display: "flex", flexDirection: "column", gap: 12 }}
-      >
-        <input
-          type="text"
-          autoFocus
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={80}
-          placeholder={t.answerPlaceholder}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" disabled={!text.trim()}>{t.submit}</button>
-      </form>
-    </div>
   );
 }
 
@@ -307,7 +260,7 @@ function Answered({ t, prompt, result: r, onNext }: { t: Dict; prompt: OpenedPro
   );
 }
 
-const SQUARES = ["⬜", "🟩", "🟦", "🟪", "🟧"];
+const SQUARES = ["🟫", "🟩", "🟦", "🟪", "🟥"]; // same colours as the signs
 
 function Results({ t, state, mode, onAnother }: { t: Dict; state: PlayState; mode: Mode; onAnother: () => void }) {
   const [copied, setCopied] = useState(false);

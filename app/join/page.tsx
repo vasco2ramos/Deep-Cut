@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Confetti, CountUp, RarityMeter, TimerRing, WordReveal, tierColor } from "@/components/anim";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { AnswerForm } from "@/components/AnswerForm";
+import { Confetti, CountUp, RarityMeter, TimerRing, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
 import { LogoMark } from "@/components/Logo";
 import { getLang, party, setLang as saveLang, type PlayerSummary } from "@/lib/client";
 import { Critter } from "@/components/Critters";
 import { PhoneFinale } from "@/components/Finale";
-import { castOf } from "@/components/RaceTrack";
+import { castOf, type Cast } from "@/lib/cast";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
@@ -58,14 +59,18 @@ function Join() {
     setErr(null);
     try {
       const c = code.trim().toUpperCase();
-      await party.join(c, name, lang);
-      remember("dc.nick", name);
+      const nick = name.trim();
+      // Names pick the animal and the lane, so two players can't share one.
+      const now = await party.state(c, true);
+      if (now.players.some((p) => !p.me && p.nickname === nick)) throw new Error("name_taken");
+      await party.join(c, nick, lang);
+      remember("dc.nick", nick);
       remember("dc.room", c);
       saveLang(lang);
       setJoined(c);
     } catch (e) {
       const m = (e as Error).message;
-      setErr(m.includes("room_not_found") ? t.roomNotFound : m);
+      setErr(m.includes("room_not_found") ? t.roomNotFound : m.includes("name_taken") ? t.nameTaken : m.includes("room_full") ? t.roomFull : m);
     } finally {
       setBusy(false);
     }
@@ -109,14 +114,14 @@ function Join() {
 }
 
 function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; name: string; onLeave: () => void }) {
-  const { state, deadline, apply, ping, error } = useRoom(code, true);
+  const { state, deadline, finale, apply, ping, error } = useRoom(code, true);
   const t = T[lang];
   const [finalReady, setFinalReady] = useState(false);
   const roomDone = state?.room.status === "finished";
-  // Show the last round's result for a while, then the finale (the TV does the same).
+  // The TV says when its finale starts, so phones don't spoil it. This is only the fallback.
   useEffect(() => {
     if (!roomDone) return;
-    const id = setTimeout(() => setFinalReady(true), 16000);
+    const id = setTimeout(() => setFinalReady(true), 60000);
     return () => clearTimeout(id);
   }, [roomDone]);
 
@@ -133,8 +138,13 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
       try {
         apply(await party.submit(code, text));
         ping();
+        return true;
       } catch (e) {
-        console.warn((e as Error).message);
+        const m = (e as Error).message;
+        // Already in, or the round just closed: the next refresh shows the right screen.
+        if (m.includes("already_answered") || m.includes("no_live_round")) return true;
+        console.warn(m);
+        return false;
       }
     },
     [code, apply, ping],
@@ -149,7 +159,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
   const avatar = mine ? <Critter kind={mine.critter} color={mine.color} size={110} /> : <LogoMark size={110} />;
 
   let view: string;
-  if (finished && (finalReady || !r?.revealed)) view = "final";
+  if (finished && (finale || finalReady || !r?.revealed)) view = "final";
   else if (!r) view = "lobby";
   else if (!r.revealed && !r.me?.answered) view = `answer-${r.id}`;
   else if (!r.revealed) view = `locked-${r.id}`;
@@ -174,7 +184,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
         >
           {view === "lobby" && <Waiting t={t} avatar={avatar} />}
           {view.startsWith("answer") && r && (
-            <AnswerBox t={t} prompt={r.prompt} deadline={deadline} total={r.timer_s} onSubmit={submit} />
+            <AnswerForm prompt={r.prompt} deadline={deadline} total={r.timer_s} placeholder={t.answerPlaceholder} submitLabel={t.submit} onSubmit={submit} />
           )}
           {view.startsWith("locked") && r && (
             <div className="panel" style={{ alignItems: "center", textAlign: "center", padding: 28, gap: 18 }}>
@@ -192,7 +202,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
   );
 }
 
-function FinalView({ t, lang, code, me, cast }: { t: Dict; lang: Lang; code: string; me: string; cast: ReturnType<typeof castOf> }) {
+function FinalView({ t, lang, code, me, cast }: { t: Dict; lang: Lang; code: string; me: string; cast: Cast }) {
   const [rows, setRows] = useState<PlayerSummary[] | null>(null);
   useEffect(() => {
     party.summary(code).then(setRows).catch(() => setRows([]));
@@ -212,71 +222,6 @@ function Waiting({ t, avatar }: { t: Dict; avatar: React.ReactNode }) {
       <Bob>{avatar}</Bob>
       <p style={{ fontSize: 22, fontWeight: 700 }}>{t.lookAtTv}</p>
       <p className="muted">{t.waitingPlayers}</p>
-    </div>
-  );
-}
-
-function AnswerBox({
-  t,
-  prompt,
-  deadline,
-  total,
-  onSubmit,
-}: {
-  t: Dict;
-  prompt: string;
-  deadline: number;
-  total: number;
-  onSubmit: (text: string) => void;
-}) {
-  const [text, setText] = useState("");
-  const sent = useRef(false);
-  const textRef = useRef(text);
-  textRef.current = text;
-
-  const send = useCallback(
-    (v: string) => {
-      if (sent.current) return;
-      sent.current = true;
-      onSubmit(v);
-    },
-    [onSubmit],
-  );
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (Date.now() >= deadline) send(textRef.current);
-    }, 200);
-    return () => clearInterval(id);
-  }, [deadline, send]);
-
-  return (
-    <div className="panel" style={{ gap: 18 }}>
-      <div className="row">
-        <span />
-        <TimerRing deadline={deadline} total={total} size={64} />
-      </div>
-      <WordReveal text={prompt} />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(text);
-        }}
-        style={{ display: "flex", flexDirection: "column", gap: 12 }}
-      >
-        <input
-          type="text"
-          autoFocus
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={80}
-          placeholder={t.answerPlaceholder}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <motion.button whileTap={{ scale: 0.96 }} type="submit" disabled={!text.trim()}>{t.submit}</motion.button>
-      </form>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * All sound is synthesised with the Web Audio API: an original road-trip loop
+ * All sound is synthesised with the Web Audio API: an original travelling loop
  * and short effects. No files, no licensing. Browsers only allow audio after a
  * user gesture, so call `sound.unlock()` from a click handler first.
  */
@@ -68,6 +68,18 @@ class Sound {
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === "suspended") this.ctx.resume();
+    this.startLoop(); // music asked for before the first tap starts now
+  }
+
+  /** True once a tap has let the browser play audio. */
+  get unlocked() {
+    return !!this.ctx;
+  }
+
+  private startLoop() {
+    if (!this.ctx || this.timer || this.mode === "off") return;
+    this.nextTime = this.ctx.currentTime + 0.05;
+    this.timer = setInterval(() => this.schedule(), 50);
   }
 
   setMuted(m: boolean) {
@@ -89,16 +101,14 @@ class Sound {
       this.timer = null;
       return;
     }
-    if (!this.ctx) return;
-    if (!this.timer) {
-      this.nextTime = this.ctx.currentTime + 0.05;
-      this.timer = setInterval(() => this.schedule(), 50);
-    }
+    this.startLoop();
   }
 
   private schedule() {
     const ctx = this.ctx;
     if (!ctx) return;
+    // Background tabs pause timers. Skip what was missed instead of playing it all at once.
+    if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.02;
     while (this.nextTime < ctx.currentTime + 0.15) {
       this.playStep(this.step, this.nextTime);
       this.step = (this.step + 1) % 128;
@@ -245,16 +255,41 @@ class Sound {
     this.noiseHit(hit, 1.2, 0.35, "highpass", 3000, this.sfxBus);
   }
 
-  /** Traffic jam: two car horns. */
-  honk() {
-    const t = this.now();
-    this.tone(415, t, 0.18, "sawtooth", 0.12, this.sfxBus, 1500);
-    this.tone(349, t, 0.18, "sawtooth", 0.12, this.sfxBus, 1500);
-    this.tone(415, t + 0.25, 0.3, "sawtooth", 0.12, this.sfxBus, 1500);
-    this.tone(349, t + 0.25, 0.3, "sawtooth", 0.12, this.sfxBus, 1500);
+  /** A pitched note that slides, for the cartoon sounds. */
+  private slide(from: number, to: number, t: number, dur: number, vol: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxBus) return;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(this.sfxBus);
+    o.start(t);
+    o.stop(t + dur + 0.02);
   }
 
-  /** Dead end, late or empty: a low thud. */
+  /** Same path: two animals bump into each other. */
+  bump() {
+    const t = this.now();
+    this.slide(300, 520, t, 0.12, 0.3);
+    this.slide(330, 560, t + 0.07, 0.12, 0.3);
+    this.noiseHit(t + 0.2, 0.08, 0.4, "lowpass", 500, this.sfxBus);
+    this.slide(420, 150, t + 0.22, 0.35, 0.3);
+  }
+
+  /** Paws touching down after a leap. A deep cut lands harder. */
+  land(big = false) {
+    const t = this.now();
+    this.slide(big ? 150 : 190, big ? 40 : 80, t, big ? 0.4 : 0.16, big ? 0.7 : 0.35);
+    this.noiseHit(t, big ? 0.35 : 0.1, big ? 0.35 : 0.15, "lowpass", big ? 900 : 1400, this.sfxBus);
+  }
+
+  /** Lost, late or empty: a low thud. */
   miss() {
     const t = this.now();
     this.tone(196, t, 0.18, "triangle", 0.3, this.sfxBus);
@@ -265,7 +300,7 @@ class Sound {
   outcome(outcome: string, tier?: number | null) {
     if (outcome === "scored" && tier === 5) return this.deepCut();
     if (outcome === "scored") return this.score(tier ?? 1);
-    if (outcome === "duplicate") return this.honk();
+    if (outcome === "duplicate") return this.bump();
     return this.miss();
   }
 }

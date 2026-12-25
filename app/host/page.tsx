@@ -1,17 +1,19 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Confetti, CountUp, TimerRing, WordReveal, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
 import { Logo } from "@/components/Logo";
-import { DeepCutMoment, RaceTrack, Standings, castOf, raceDuration, type Racer } from "@/components/RaceTrack";
+import { DeepCutMoment } from "@/components/DeepCutMoment";
+import { RaceTrack, Standings, raceDuration, type Racer } from "@/components/RaceTrack";
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
 import { getLang, hostSecret, party, type PlayerSummary, type RevealRow, type RoomState } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
+import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
 import { SoundToggle } from "@/components/SoundToggle";
@@ -34,6 +36,7 @@ function Host() {
   const [rounds, setRounds] = useState(7);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const tvScale = useTvScale();
 
   useEffect(() => setLang(getLang()), []);
 
@@ -55,7 +58,7 @@ function Host() {
 
   const t = T[lang];
   return (
-    <div className="tv">
+    <div className="tv" style={tvScale}>
       <h1 style={{ margin: 0 }}><Logo size={84} animate /></h1>
       <p className="muted" style={{ fontSize: 22 }}>{t.hostIntro}</p>
       <div className="panel" style={{ maxWidth: 560 }}>
@@ -79,50 +82,44 @@ function Host() {
 }
 
 function HostRoom({ code }: { code: string }) {
-  const { state, deadline, apply, ping, error } = useRoom(code, false);
+  const { state, deadline, apply, ping, announceFinale, error } = useRoom(code, false);
+  const tvScale = useTvScale();
   const secret = hostSecret(code);
-  const revealing = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [finaleReady, setFinaleReady] = useState(false);
   const t = T[state?.room.lang ?? "en"];
 
-  async function act(fn: () => Promise<RoomState>) {
+  async function act(fn: () => Promise<RoomState>): Promise<boolean> {
     try {
       apply(await fn());
       ping();
+      return true;
     } catch (e) {
-      const m = (e as Error).message;
-      if (!m.includes("round_not_over") && !m.includes("round_in_progress")) console.warn(m);
+      console.warn((e as Error).message);
+      return false;
     }
   }
-  const start = () => {
+  const start = async () => {
     sound.unlock();
-    return secret && act(() => party.startRound(code, secret));
+    return !!secret && act(() => party.startRound(code, secret));
   };
-  const reveal = () => secret && act(() => party.reveal(code, secret));
 
   // Reveal automatically when time is up or everyone has answered.
   const round = state?.round;
   const everyone = !!state && state.players.length > 0 && (round?.answered ?? 0) >= state.players.length;
   useEffect(() => {
-    if (!round || round.revealed || revealing.current === round.id) return;
-    const fire = () => {
-      revealing.current = round.id;
-      reveal();
-    };
-    if (everyone) {
-      const t = setTimeout(fire, 800);
-      return () => clearTimeout(t);
-    }
-    const ms = deadline - Date.now() + 600;
-    const t = setTimeout(fire, Math.max(0, ms));
-    return () => clearTimeout(t);
+    if (!round || round.revealed || !secret) return;
+    const wait = everyone ? 800 : deadline - Date.now() + 600;
+    const id = setTimeout(async () => {
+      // A failed reveal would leave the TV stuck at zero, so keep trying.
+      if (!(await act(() => party.reveal(code, secret)))) setAttempt((n) => n + 1);
+    }, Math.max(attempt ? 1000 : 0, wait));
+    return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round?.id, round?.revealed, everyone, deadline]);
+  }, [round?.id, round?.revealed, everyone, deadline, attempt]);
 
-  const stage = !round ? "lobby" : round.revealed ? "reveal" : "round";
-  useEffect(() => {
-    sound?.music(state ? (stage as "lobby" | "round" | "reveal") : "off");
-  }, [stage, state]);
+  const stage = !state ? "off" : !round ? "lobby" : round.revealed ? "reveal" : "round";
+  useEffect(() => sound?.music(stage), [stage]);
   useEffect(() => () => sound?.music("off"), []);
 
   if (!secret) return <div className="tv"><p>{T.en.error} (not the host of {code})</p></div>;
@@ -130,12 +127,16 @@ function HostRoom({ code }: { code: string }) {
 
   const finished = state.room.status === "finished";
   const live = round && !round.revealed;
+  const showTheFinale = async () => {
+    setFinaleReady(true);
+    return true;
+  };
   const lastRound = !!round && round.n >= state.room.rounds_total;
   // The last reveal finishes the room on the server; play out that round first.
   const showFinale = finished && (!round?.revealed || finaleReady);
 
   return (
-    <div className="tv">
+    <div className="tv" style={tvScale}>
       <header className="row">
         <Logo size={44} />
         <div className="row" style={{ gap: 20 }}>
@@ -153,17 +154,17 @@ function HostRoom({ code }: { code: string }) {
         )}
         {live && (
           <motion.div key={`live-${round.id}`} {...fade}>
-            <LiveRound t={t} state={state} deadline={deadline} onReveal={reveal} everyone={everyone} />
+            <LiveRound t={t} state={state} deadline={deadline} />
           </motion.div>
         )}
         {round?.revealed && !showFinale && (
           <motion.div key={`rev-${round.id}`} {...fade}>
-            <Reveal t={t} state={state} last={lastRound} onNext={lastRound ? () => setFinaleReady(true) : start} />
+            <Reveal t={t} state={state} last={lastRound} onNext={lastRound ? showTheFinale : start} />
           </motion.div>
         )}
         {showFinale && (
           <motion.div key="finale" {...fade}>
-            <HostFinale t={t} state={state} />
+            <HostFinale t={t} state={state} announce={announceFinale} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -177,27 +178,38 @@ const fade = {
   exit: { opacity: 0, y: -20, transition: { duration: 0.25 } },
 };
 
-/** Build lanes from room state: stable colours by name, previous km = score minus this round's points. */
+/** Lanes from room state. Km before this round = score minus what the round gave. */
 function racersOf(state: RoomState, revealed: boolean): Racer[] {
-  const names = [...state.players].map((p) => p.nickname).sort((a, b) => a.localeCompare(b));
-  const cast = castOf(names);
+  const cast = castOf(state.players.map((p) => p.nickname));
   const rows = new Map((state.round?.reveal ?? []).map((r) => [r.nickname, r]));
-  return names.map((name) => {
-    const p = state.players.find((x) => x.nickname === name)!;
-    const row = revealed ? rows.get(name) : undefined;
-    return {
-      nickname: name,
-      color: cast.get(name)!.color,
-      critter: cast.get(name)!.critter,
-      from: p.score - (row?.points ?? 0),
-      to: p.score,
-      tier: row?.tier ?? null,
-      outcome: revealed ? row?.outcome ?? "empty" : undefined,
-    };
-  });
+  return [...state.players]
+    .sort((a, b) => byName(a.nickname, b.nickname))
+    .map((p) => {
+      const row = revealed ? rows.get(p.nickname) : undefined;
+      return {
+        nickname: p.nickname,
+        ...cast.get(p.nickname)!,
+        from: p.score - (row?.points ?? 0),
+        to: p.score,
+        tier: row?.tier ?? null,
+        outcome: revealed ? row?.outcome ?? "empty" : undefined,
+      };
+    });
 }
 
-const trackLabels = (t: Dict) => ({ start: t.startLabel, finish: t.finish, shortcut: t.shortcut, deepCut: t.tiers[4] });
+const trackLabels = (t: Dict) => ({ start: t.startLabel, finish: t.finish, deepCut: t.tiers[4] });
+
+/** TV screens are drawn for 1600 x 900 and scaled to fit whatever the TV reports. */
+function useTvScale() {
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const fit = () => setScale(innerWidth < 900 ? 1 : Math.min(innerWidth / 1600, innerHeight / 900));
+    fit();
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, []);
+  return { "--tv": scale } as React.CSSProperties;
+}
 
 function Lobby({ t, state, onStart }: { t: Dict; state: RoomState; onStart: () => void }) {
   const [qr, setQr] = useState("");
@@ -225,20 +237,28 @@ function Lobby({ t, state, onStart }: { t: Dict; state: RoomState; onStart: () =
         <span className="muted" style={{ fontSize: 22 }}>
           {state.players.length ? `${state.players.length} / 12` : t.waitingPlayers}
         </span>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, minHeight: 120, alignContent: "flex-start" }}>
+        <div className="tv-crowd">
           <AnimatePresence>
-            {state.players.map((p) => (
-              <motion.span
+            {state.players.map((p, i) => (
+              <motion.div
                 key={p.nickname}
-                className="chip"
-                initial={{ scale: 0, rotate: -12 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: "spring", stiffness: 400, damping: 14 }}
-                style={{ borderColor: cast.get(p.nickname)?.color, paddingLeft: 8 }}
+                layout
+                initial={{ y: -80, opacity: 0, scaleY: 1.2 }}
+                animate={{ y: 0, opacity: 1, scaleY: 1 }}
+                transition={{ type: "spring", stiffness: 380, damping: 15 }}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
               >
-                <Critter kind={cast.get(p.nickname)!.critter} color={cast.get(p.nickname)!.color} size={44} />
-                {p.nickname} <span className="muted small">{p.lang.toUpperCase()}</span>
-              </motion.span>
+                <motion.div
+                  style={{ originY: 1 }}
+                  animate={{ scaleY: [1, 1.05, 1] }}
+                  transition={{ duration: 1.7 + (i % 4) * 0.2, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  <Critter {...critterProps(cast.get(p.nickname)!)} size={104} />
+                </motion.div>
+                <span className="display" style={{ fontSize: 21, fontWeight: 600 }}>
+                  {p.nickname} <span className="muted small">{p.lang.toUpperCase()}</span>
+                </span>
+              </motion.div>
             ))}
           </AnimatePresence>
         </div>
@@ -246,134 +266,132 @@ function Lobby({ t, state, onStart }: { t: Dict; state: RoomState; onStart: () =
           {t.startGame}
         </button>
       </div>
-      {state.players.length > 0 && (
-        <div className="panel" style={{ gridColumn: "1 / -1", padding: "16px 24px" }}>
-          <RaceTrack racers={racersOf(state, false)} max={state.room.rounds_total * 100} animate={false} laneH={52} labels={trackLabels(t)} />
+    </div>
+  );
+}
+
+const critterProps = (c: { critter: Racer["critter"]; color: string }) => ({ kind: c.critter, color: c.color });
+
+function LiveRound({ t, state, deadline }: { t: Dict; state: RoomState; deadline: number }) {
+  const r = state.round!;
+  const cast = castOf(state.players.map((p) => p.nickname));
+  const crowd = state.players.length > 6;
+  useEffect(() => {
+    let last = 0;
+    const id = setInterval(() => {
+      const left = Math.ceil((deadline - Date.now()) / 1000);
+      if (left !== last && left > 0 && left <= 5) sound?.tick(left <= 2);
+      last = left;
+    }, 100);
+    return () => clearInterval(id);
+  }, [deadline]);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 26 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 40, minHeight: 190 }}>
+        <TimerRing deadline={deadline} total={r.timer_s} size={160} />
+        <WordReveal text={r.prompt} className="tv-prompt" />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
+        {state.players.map((p) => (
+          <motion.span
+            key={p.nickname}
+            className="chip"
+            initial={false}
+            animate={p.answered ? { backgroundColor: "#2f5d3a", color: "#ffffff", y: [0, -14, 0] } : { backgroundColor: "#fffaf0", color: "#2b2118", y: 0 }}
+            transition={{ duration: 0.35 }}
+            style={{ paddingLeft: 10, fontSize: crowd ? 28 : 22 }}
+          >
+            <Critter {...critterProps(cast.get(p.nickname)!)} size={crowd ? 76 : 48} />
+            {p.nickname}{p.answered ? " ✓" : ""}
+          </motion.span>
+        ))}
+      </div>
+      <p className="muted" style={{ fontSize: 22 }}>{t.answered(r.answered, state.players.length)}</p>
+      {/* With more players the names above need the room */}
+      {!crowd && (
+        <div className="panel" style={{ width: "100%", maxWidth: 1200, padding: "12px 24px" }}>
+          <RaceTrack racers={racersOf(state, false)} max={state.room.rounds_total * 100} animate={false} laneH={44} labels={trackLabels(t)} />
         </div>
       )}
     </div>
   );
 }
 
-function LiveRound({
-  t,
-  state,
-  deadline,
-  onReveal,
-  everyone,
-}: {
-  t: Dict;
-  state: RoomState;
-  deadline: number;
-  onReveal: () => void;
-  everyone: boolean;
-}) {
-  const r = state.round!;
+function HostFinale({ t, state, announce }: { t: Dict; state: RoomState; announce: () => void }) {
+  const [rows, setRows] = useState<PlayerSummary[] | null>(null);
+  const { code } = state.room;
   useEffect(() => {
-    const id = setInterval(() => {
-      const left = Math.ceil((deadline - Date.now()) / 1000);
-      if (left > 0 && left <= 5) sound?.tick(left <= 2);
-    }, 1000);
+    // Without the summary there are no awards, but the podium still works from the scores.
+    const plain = () =>
+      [...state.players]
+        .sort((a, b) => b.score - a.score)
+        .map((p) => ({ nickname: p.nickname, score: p.score, deep_cuts: 0, shortcuts: 0, scored: 0, duplicates: 0, misses: 0, best: null }));
+    party.summary(code).then(setRows).catch(() => setRows(plain()));
+    sound?.deepCut();
+    // Repeated so a phone that was asleep or reloading still catches it.
+    announce();
+    const id = setInterval(announce, 4000);
     return () => clearInterval(id);
-  }, [deadline]);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 28, paddingTop: 8 }}>
-      <TimerRing deadline={deadline} total={r.timer_s} size={160} />
-      <WordReveal text={r.prompt} className="tv-prompt" />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
-        {state.players.map((p) => (
-          <motion.span
-            key={p.nickname}
-            className="chip"
-            animate={p.answered ? { backgroundColor: "#2f5d3a", color: "#ffffff", scale: [1, 1.15, 1] } : {}}
-          >
-            {p.answered ? "✓ " : ""}{p.nickname}
-          </motion.span>
-        ))}
-      </div>
-      <p className="muted" style={{ fontSize: 22 }}>{t.answered(r.answered, state.players.length)}</p>
-      <div className="panel" style={{ width: "100%", maxWidth: 1300, padding: "12px 24px" }}>
-        <RaceTrack racers={racersOf(state, false)} max={state.room.rounds_total * 100} animate={false} laneH={44} labels={trackLabels(t)} />
-      </div>
-      {everyone || Date.now() > deadline ? null : (
-        <button className="ghost" onClick={onReveal} style={{ opacity: 0.6 }}>{t.revealNow}</button>
-      )}
-    </div>
-  );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, announce]);
+  if (!rows) return <p className="muted">{t.loading}</p>;
+  return <TvFinale t={t} rows={rows} cast={castOf(state.players.map((p) => p.nickname))} onPlayAgain={() => (location.href = "/host")} />;
 }
+
+const isDeep = (r?: RevealRow) => !!r && r.outcome === "scored" && r.tier === 5;
+const MOMENT_MS = 2900;
 
 /**
  * Answers one at a time (lowest score first). A deep cut stops everything for a
- * full-screen moment. Then the race: every car drives forward by its points.
+ * full-screen moment. Then the race: every animal moves forward by its points.
  */
-function HostFinale({ t, state }: { t: Dict; state: RoomState }) {
-  const [rows, setRows] = useState<PlayerSummary[] | null>(null);
-  useEffect(() => {
-    party.summary(state.room.code).then(setRows).catch(() => setRows([]));
-    sound?.music("reveal");
-    sound?.deepCut();
-  }, [state.room.code]);
-  if (!rows) return <p className="muted">{t.loading}</p>;
-  const cast = castOf(state.players.map((p) => p.nickname));
-  return <TvFinale t={t} rows={rows} cast={cast} onPlayAgain={() => (location.href = "/host")} />;
-}
-
-function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: boolean; onNext: () => void }) {
+function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: boolean; onNext: () => Promise<boolean> }) {
   const rows = [...(state.round!.reveal ?? [])].reverse();
   const [shown, setShown] = useState(0);
   const [moment, setMoment] = useState<RevealRow | null>(null);
   const [stage, setStage] = useState<"answers" | "race">("answers");
-  const [countdown, setCountdown] = useState(last ? 10 : 15);
-  const isDeep = (r?: RevealRow) => !!r && r.outcome === "scored" && r.tier === 5;
+  const [burst, setBurst] = useState(0);
 
   useEffect(() => {
     if (stage !== "answers") return;
-    if (shown < rows.length) {
-      const id = setTimeout(() => {
-        const row = rows[shown];
-        setShown((s) => s + 1);
-        sound?.outcome(row.outcome, row.tier);
-        if (isDeep(row)) {
-          setMoment(row);
-          setTimeout(() => setMoment(null), 2900);
-        }
-      }, shown === 0 ? 600 : isDeep(rows[shown - 1]) ? 3300 : 1300);
+    const afterDeep = isDeep(rows[shown - 1]);
+    if (shown >= rows.length) {
+      const id = setTimeout(() => setStage("race"), afterDeep ? MOMENT_MS + 1200 : 2600);
       return () => clearTimeout(id);
     }
-    const id = setTimeout(() => setStage("race"), isDeep(rows.at(-1)) ? 3600 : 2600);
+    // Big groups go faster, so the reveal never drags.
+    const gap = rows.length > 6 ? 850 : 1300;
+    const id = setTimeout(
+      () => {
+        const row = rows[shown];
+        setShown(shown + 1);
+        sound?.outcome(row.outcome, row.tier);
+        if (isDeep(row)) setMoment(row);
+      },
+      shown === 0 ? 600 : afterDeep ? MOMENT_MS + 400 : gap,
+    );
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, rows.length, stage]);
 
   useEffect(() => {
-    if (stage !== "race") return;
-    if (countdown <= 0) {
-      onNext();
-      return;
-    }
-    const id = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    if (!moment) return;
+    const id = setTimeout(() => setMoment(null), MOMENT_MS);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, countdown]);
+  }, [moment]);
 
   const racers = racersOf(state, true);
-  const anyDeep = rows.some(isDeep);
+  const duration = raceDuration(racers);
+  const star = moment && racers.find((r) => r.nickname === moment.nickname);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22, paddingTop: 8, position: "relative" }}>
-      <DeepCutMoment
-        show={!!moment}
-        name={moment?.nickname ?? ""}
-        answer={moment?.matched ?? moment?.input ?? ""}
-        label={t.tiers[4]}
-        critter={moment ? racers.find((r) => r.nickname === moment.nickname)?.critter : undefined}
-        color={moment ? racers.find((r) => r.nickname === moment.nickname)?.color : undefined}
-      />
+    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+      <DeepCutMoment show={!!moment} name={moment?.nickname ?? ""} answer={moment?.matched ?? moment?.input ?? ""} label={t.tiers[4]} critter={star?.critter} color={star?.color} />
       <h2 className="tv-prompt" style={{ fontSize: 38 }}>{state.round!.prompt}</h2>
 
       {stage === "answers" ? (
         <>
-          <div className="reveal-list">
+          <div className={`reveal-list${rows.length > 6 ? " dense" : ""}`}>
             {rows.slice(0, shown).map((r, i) => (
               <RevealCard key={r.nickname} t={t} row={r} isBest={i === rows.length - 1 && r.points > 0} />
             ))}
@@ -385,19 +403,52 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
           )}
         </>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 24, alignItems: "start", position: "relative" }}>
-          {anyDeep && <Confetti count={40} />}
+        <div className="tv-race">
+          {burst > 0 && <Confetti key={burst} count={40} spread={900} />}
           <div className="panel" style={{ padding: "16px 24px" }}>
-            <RaceTrack racers={racers} max={state.room.rounds_total * 100} laneH={racers.length > 8 ? 64 : 100} labels={trackLabels(t)} onJump={() => sound?.whoosh()} />
+            <RaceTrack
+              racers={racers}
+              max={state.room.rounds_total * 100}
+              laneH={Math.min(96, 610 / racers.length)}
+              labels={trackLabels(t)}
+              onJump={() => sound?.whoosh()}
+              onLand={(_, deep) => {
+                sound?.land(deep);
+                if (deep) setBurst((n) => n + 1);
+              }}
+            />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <Standings racers={racers} title={last ? t.finalScores : t.scores} revealAfter={raceDuration(racers)} />
-            <button onClick={onNext} style={{ fontSize: 22, padding: 20 }}>{last ? t.seeFinale(countdown) : t.nextRound(countdown)}</button>
+            <Standings racers={racers} title={last ? t.finalScores : t.scores} revealAfter={duration} />
+            <NextButton seconds={Math.ceil(duration) + (last ? 5 : 8)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
           </div>
         </div>
       )}
     </div>
   );
+}
+
+/** Moves on by itself. If the connection drops at that moment, it tries again every few seconds. */
+function NextButton({ seconds, label, onNext }: { seconds: number; label: (s: number) => string; onNext: () => Promise<boolean> }) {
+  const [left, setLeft] = useState(seconds);
+  const busy = useRef(false);
+  async function go() {
+    if (busy.current) return;
+    busy.current = true;
+    const ok = await onNext();
+    busy.current = false;
+    if (!ok) setLeft(3);
+  }
+  useEffect(() => {
+    if (left <= 0) {
+      go();
+      return;
+    }
+    const id = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
+  return <button onClick={go} style={{ fontSize: 22, padding: 20 }}>{label(left)}</button>;
 }
 
 function RevealCard({ t, row, isBest }: { t: Dict; row: RevealRow; isBest: boolean }) {
@@ -413,11 +464,11 @@ function RevealCard({ t, row, isBest }: { t: Dict; row: RevealRow; isBest: boole
       style={{
         borderColor: row.tier && !dup ? tierColor(row.tier) : "var(--line)",
         background: deep ? "#fdeee9" : undefined,
-        boxShadow: deep ? "0 0 0 4px rgba(255,90,54,0.25), var(--shadow)" : undefined,
+        boxShadow: deep ? "0 0 0 4px rgba(210,60,47,0.22), var(--shadow)" : undefined,
       }}
     >
       <RouteSign outcome={row.outcome} tier={row.tier} size={52} />
-      <span className="muted" style={{ width: 160 }}>{row.nickname}</span>
+      <span className="muted" style={{ width: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.nickname}</span>
       <span style={{ flex: 1, fontSize: 30, fontWeight: 700, textDecoration: miss || dup ? "line-through" : "none", opacity: miss ? 0.5 : 1 }}>
         {row.matched ?? (row.input || "—")}
       </span>

@@ -27,6 +27,8 @@ type Dict = {
   countedAs: (name: string) => string;
   noMatch: string;
   late: string;
+  nameTaken: string;
+  roomFull: string;
   empty: string;
   deepCutExample: (name: string) => string;
   next: string;
@@ -50,7 +52,6 @@ type Dict = {
   startGame: string;
   round: (n: number, total: number) => string;
   answered: (a: number, n: number) => string;
-  revealNow: string;
   nextRound: (s: number) => string;
   finalScores: string;
   newGame: string;
@@ -110,6 +111,8 @@ export const T: Record<Lang, Dict> = {
     countedAs: (name) => `Counted as: ${name}`,
     noMatch: "Not on our list.",
     late: "Time's up.",
+    nameTaken: "Someone in this room already has that name.",
+    roomFull: "This room is full.",
     empty: "No answer.",
     deepCutExample: (name) => `A deep cut for this one: ${name}`,
     next: "Next",
@@ -133,7 +136,6 @@ export const T: Record<Lang, Dict> = {
     startGame: "Start game",
     round: (n, total) => `Round ${n} of ${total}`,
     answered: (a, n) => `${a} of ${n} answered`,
-    revealNow: "Reveal now",
     nextRound: (s) => `Next round in ${s}s`,
     finalScores: "Final scores",
     newGame: "New game",
@@ -197,6 +199,8 @@ export const T: Record<Lang, Dict> = {
     countedAs: (name) => `Contou como: ${name}`,
     noMatch: "Não está na nossa lista.",
     late: "Acabou o tempo.",
+    nameTaken: "Já há alguém nesta sala com esse nome.",
+    roomFull: "Esta sala está cheia.",
     empty: "Sem resposta.",
     deepCutExample: (name) => `Uma resposta rara para esta: ${name}`,
     next: "Seguinte",
@@ -220,7 +224,6 @@ export const T: Record<Lang, Dict> = {
     startGame: "Começar",
     round: (n, total) => `Ronda ${n} de ${total}`,
     answered: (a, n) => `${a} de ${n} responderam`,
-    revealNow: "Revelar já",
     nextRound: (s) => `Próxima ronda em ${s}s`,
     finalScores: "Pontuação final",
     newGame: "Novo jogo",
@@ -284,6 +287,8 @@ export const T: Record<Lang, Dict> = {
     countedAs: (name) => `Contata come: ${name}`,
     noMatch: "Non è nella nostra lista.",
     late: "Tempo scaduto.",
+    nameTaken: "Qualcuno in questa stanza ha già questo nome.",
+    roomFull: "Questa stanza è piena.",
     empty: "Nessuna risposta.",
     deepCutExample: (name) => `Una risposta rara per questa: ${name}`,
     next: "Avanti",
@@ -307,7 +312,6 @@ export const T: Record<Lang, Dict> = {
     startGame: "Inizia",
     round: (n, total) => `Round ${n} di ${total}`,
     answered: (a, n) => `${a} su ${n} hanno risposto`,
-    revealNow: "Rivela ora",
     nextRound: (s) => `Prossimo round tra ${s}s`,
     finalScores: "Classifica finale",
     newGame: "Nuova partita",

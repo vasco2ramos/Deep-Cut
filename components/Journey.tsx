@@ -1,94 +1,113 @@
 "use client";
 
-import { animate, motion, useMotionValue } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { animate, motion } from "motion/react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CottageG, HutG, MushroomG, RedHoodG, TreeG } from "@/components/Critters";
 
 const ROAD = "M24 96 C64 96 70 40 110 40 S150 100 190 96 S236 34 270 38 S310 92 336 80";
 const W = 360;
 const H = 132;
 
+const LEAP = 30; // how high a shortcut arcs
+
 type Pt = { x: number; y: number };
 
+/** A point on the leap from a to b, t from 0 to 1. */
+const leapAt = (a: Pt, b: Pt, t: number): Pt => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t - 4 * LEAP * t * (1 - t),
+});
+
 /**
- * A forest path from home to Grandma's cottage. Distance travelled = score. When the latest answer
- * was rare (tier >= 3) the traveller takes a straight dashed shortcut instead of
- * following the road, which is the whole idea of a "deep cut".
+ * A forest path from home to Grandma's cottage. Distance travelled = score.
+ * When the latest answer was rare (tier >= 3) the traveller leaps straight
+ * across instead of following the path, which is the whole idea of a "deep cut".
+ * Movement is written straight to the SVG, so React doesn't render every frame.
  */
 export function Journey({
   score,
   max,
   lastTier,
   labels,
-  compact = false,
 }: {
   score: number;
   max: number;
   lastTier?: number | null;
   labels: { start: string; finish: string; shortcut: string };
-  compact?: boolean;
 }) {
   const pathRef = useRef<SVGPathElement>(null);
-  const [len, setLen] = useState(0);
-  const prev = useRef(score);
-  const progress = useMotionValue(score / max);
-  const [pos, setPos] = useState<Pt>({ x: 24, y: 96 });
-  const [cut, setCut] = useState<{ from: Pt; to: Pt } | null>(null);
-  const [trail, setTrail] = useState(score / max);
+  const travellerRef = useRef<SVGGElement>(null);
+  const bodyRef = useRef<SVGGElement>(null);
+  const prev = useRef<number | null>(null);
+  const [cut, setCut] = useState<{ from: Pt; to: Pt; id: number } | null>(null);
 
   useLayoutEffect(() => {
-    if (pathRef.current) setLen(pathRef.current.getTotalLength());
-  }, []);
+    const path = pathRef.current;
+    if (!path) return;
+    const len = path.getTotalLength();
+    const on = (f: number): Pt => path.getPointAtLength(Math.max(0, Math.min(1, f)) * len);
+    const place = (p: Pt) => travellerRef.current?.setAttribute("transform", `translate(${p.x} ${p.y - 12})`);
+    const paint = (f: number) => path.setAttribute("stroke-dasharray", `${f * len} ${len}`);
 
-  const at = (f: number): Pt => {
-    const p = pathRef.current;
-    if (!p || !len) return { x: 24, y: 96 };
-    const pt = p.getPointAtLength(Math.max(0, Math.min(1, f)) * len);
-    return { x: pt.x, y: pt.y };
-  };
-
-  useEffect(() => {
-    if (!len) return;
-    const from = prev.current / max;
     const to = score / max;
-    prev.current = score;
-    const shortcut = (lastTier ?? 0) >= 3 && to > from;
-    const a = at(from);
-    const b = at(to);
-    if (shortcut) setCut({ from: a, to: b });
+    const from = prev.current ?? to;
+    prev.current = to;
+    const running: { stop: () => void }[] = [];
 
-    const controls = animate(progress, [from, to], {
-      duration: shortcut ? 1.1 : 0.9,
-      delay: shortcut ? 0.45 : 0.1,
-      ease: [0.3, 0.7, 0.2, 1],
-      onUpdate: (f) => {
-        // On a shortcut the trail stays put while the traveller flies across,
-        // then catches up, so the cut reads clearly against the road.
-        if (!shortcut) setTrail(f);
-        if (shortcut) {
-          const t = to === from ? 1 : (f - from) / (to - from);
-          setPos({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - Math.sin(Math.PI * t) * 26 });
-        } else {
-          setPos(at(f));
-        }
-      },
-      onComplete: () => {
-        setPos(at(to));
-        if (shortcut) animate(from, to, { duration: 0.6, onUpdate: setTrail });
-      },
-    });
-    if (!shortcut) setCut(null);
-    return () => controls.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [score, len]);
+    if (to <= from) {
+      // First render, no gain, or a new trip: no walking backwards.
+      setCut(null);
+      place(on(to));
+      paint(to);
+      return;
+    }
 
-  useEffect(() => {
-    if (len) setPos(at(score / max));
+    if ((lastTier ?? 0) >= 3) {
+      const a = on(from);
+      const b = on(to);
+      setCut({ from: a, to: b, id: score });
+      place(a);
+      paint(from);
+      running.push(
+        animate(0, 1, {
+          delay: 0.35,
+          duration: 0.8,
+          ease: "linear",
+          onUpdate: (t) => place(leapAt(a, b, t)),
+          // The trail catches up after landing, so the cut reads clearly against the path.
+          onComplete: () => running.push(animate(from, to, { duration: 0.5, onUpdate: paint })),
+        }),
+      );
+      if (bodyRef.current)
+        running.push(
+          animate(
+            bodyRef.current,
+            { scaleY: [1, 0.72, 1.16, 1, 0.74, 1], scaleX: [1, 1.18, 0.9, 1, 1.18, 1] },
+            { duration: 1.4, times: [0, 0.2, 0.34, 0.6, 0.86, 1] },
+          ),
+        );
+    } else {
+      setCut(null);
+      running.push(
+        animate(from, to, {
+          delay: 0.1,
+          duration: 0.9,
+          ease: "easeInOut",
+          onUpdate: (f) => {
+            place(on(f));
+            paint(f);
+          },
+        }),
+      );
+    }
+    return () => running.forEach((r) => r.stop());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [len]);
+  }, [score, max]);
+
+  const dots = cut ? Math.max(6, Math.round(Math.hypot(cut.to.x - cut.from.x, LEAP) / 7)) : 0;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxHeight: compact ? 110 : 150 }} role="img" aria-label={`${score} / ${max}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxHeight: 150 }} role="img" aria-label={`${score} / ${max}`}>
       {/* scenery: a little forest the path winds through */}
       <g>
         <path d="M0 124 Q90 110 180 122 T360 116 V132 H0z" fill="#cfe2b3" />
@@ -109,36 +128,43 @@ export function Journey({
         stroke="var(--accent)"
         strokeWidth="4"
         strokeLinecap="round"
-        strokeDasharray={len ? `${trail * len} ${len}` : undefined}
-        style={{ opacity: len ? 0.9 : 0 }}
+        strokeDasharray="0 1000"
+        opacity="0.9"
       />
 
-      {/* shortcut */}
+      {/* shortcut: dotted in as the traveller flies */}
       {cut && (
-        <g>
-          <motion.line
-            x1={cut.from.x}
-            y1={cut.from.y}
-            x2={cut.to.x}
-            y2={cut.to.y}
-            stroke="var(--t5)"
-            strokeWidth="3.5"
-            strokeDasharray="5 6"
-            strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.45 }}
-          />
+        <g key={cut.id}>
+          {Array.from({ length: dots + 1 }, (_, k) => {
+            const p = leapAt(cut.from, cut.to, k / dots);
+            return (
+              <motion.circle
+                key={k}
+                cx={p.x}
+                cy={p.y}
+                r="1.9"
+                fill="var(--t5)"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.35 + (0.8 * k) / dots, duration: 0.08 }}
+              />
+            );
+          })}
           <motion.text
-            x={(cut.from.x + cut.to.x) / 2}
-            y={Math.min(cut.from.y, cut.to.y) - 10}
+            // Beside the leap, on whichever side has room, so it never covers the traveller.
+            x={cut.to.x < W / 2 ? cut.to.x + 58 : cut.from.x - 48}
+            y={18}
             textAnchor="middle"
-            fontSize="12"
-            fontWeight="900"
+            fontSize="13"
+            fontWeight="700"
             fill="var(--t5)"
-            initial={{ opacity: 0, y: Math.min(cut.from.y, cut.to.y) }}
-            animate={{ opacity: [0, 1, 1, 0], y: Math.min(cut.from.y, cut.to.y) - 14 }}
-            transition={{ duration: 2.2, times: [0, 0.2, 0.8, 1] }}
+            stroke="#fffaf0"
+            strokeWidth="4"
+            paintOrder="stroke"
+            style={{ fontFamily: "Fredoka Variable, sans-serif" }}
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: [0, 1, 1, 0], scale: [0.5, 1.1, 1, 1] }}
+            transition={{ delay: 0.6, duration: 2, times: [0, 0.12, 0.8, 1] }}
           >
             {labels.shortcut}
           </motion.text>
@@ -156,9 +182,11 @@ export function Journey({
       </g>
 
       {/* traveller: a little red hood with a basket */}
-      <g transform={`translate(${pos.x} ${pos.y - 12})`}>
-        <motion.g animate={{ y: [0, -2.5, 0] }} transition={{ duration: 0.5, repeat: Infinity }}>
-          <RedHoodG scale={0.5} />
+      <g ref={travellerRef} transform="translate(24 84)">
+        <motion.g animate={{ y: [0, -2.5, 0] }} transition={{ duration: 0.6, repeat: Infinity, ease: "easeInOut" }}>
+          <g ref={bodyRef} style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
+            <RedHoodG scale={0.5} />
+          </g>
         </motion.g>
       </g>
     </svg>

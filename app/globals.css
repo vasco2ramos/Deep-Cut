@@ -88,6 +88,7 @@ button, .btn {
   box-shadow: 0 3px 0 var(--accent-shadow);
   transition: transform 0.08s, box-shadow 0.08s;
 }
+button:focus-visible, .btn:focus-visible, .pill:focus-visible { outline: 4px solid var(--t3); outline-offset: 3px; }
 button:active, .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-shadow); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.ghost, .btn.ghost {
@@ -148,7 +149,8 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 
 /* ---------- TV host ---------- */
 .shell:has(.tv) { max-width: none; padding: 0; }
-.tv { min-height: 100dvh; padding: 32px 56px; display: flex; flex-direction: column; gap: 28px; }
+/* Drawn for 1600 x 900; --tv scales it to the real screen. */
+.tv { zoom: var(--tv, 1); min-height: calc(100dvh / var(--tv, 1)); padding: 28px 56px; display: flex; flex-direction: column; gap: 24px; }
 .tv h1 { font-size: 72px; }
 .tv-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 28px; }
 .tv-prompt { font-size: 56px; text-align: center; max-width: 1200px; line-height: 1.15; margin: 0 auto; }
@@ -156,13 +158,17 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .big-code { display: flex; gap: 10px; perspective: 400px; }
 .big-code span { font-size: 84px; font-weight: 900; width: 84px; text-align: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; display: inline-block; box-shadow: var(--shadow); }
 .chip { display: inline-flex; gap: 8px; align-items: center; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--line); font-size: 22px; font-weight: 800; background: var(--panel); }
+.tv-crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 10px; flex: 1; min-height: 160px; align-content: center; }
+.tv-race { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; position: relative; }
+.tv-finale { display: grid; grid-template-columns: 1.25fr 1fr; gap: 48px; align-items: center; width: 100%; }
 .reveal-list { display: flex; flex-direction: column; gap: 12px; max-width: 1100px; width: 100%; margin: 0 auto; }
 .reveal-card { position: relative; display: flex; align-items: center; gap: 20px; padding: 16px 24px; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); font-size: 22px; box-shadow: var(--shadow); }
+.reveal-list.dense { display: grid; grid-template-columns: 1fr 1fr; max-width: none; }
+.reveal-list.dense .reveal-card { padding: 8px 18px; gap: 12px; font-size: 19px; }
 .stamp { position: absolute; right: 150px; border: 3px solid var(--bad); color: var(--bad); padding: 4px 12px; border-radius: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; font-size: 18px; background: rgba(255, 253, 248, 0.92); }
-.score-row { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 @media (max-width: 900px) {
   .tv { padding: 20px; }
-  .tv-grid { grid-template-columns: 1fr; }
+  .tv-grid, .tv-race, .tv-finale, .reveal-list.dense { grid-template-columns: 1fr; }
   .tv-prompt { font-size: 34px; }
   .big-code span { font-size: 56px; width: 60px; }
 }
