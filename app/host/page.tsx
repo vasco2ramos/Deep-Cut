@@ -8,11 +8,11 @@ import { Confetti, CountUp, TimerRing, WordReveal, tierColor } from "@/component
 import { RouteSign } from "@/components/icons";
 import { Logo } from "@/components/Logo";
 import { DeepCutMoment } from "@/components/DeepCutMoment";
-import { RaceTrack, Standings, raceDuration, type Racer } from "@/components/RaceTrack";
+import { Forest, forestDuration, type Climber } from "@/components/Forest";
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
 import { OwlChecking, TvSecondLook, secondLookTime } from "@/components/SecondLook";
-import { getLang, hostSecret, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook } from "@/lib/client";
+import { REFEREE, getLang, hostSecret, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
@@ -195,8 +195,8 @@ const fade = {
   exit: { opacity: 0, y: -20, transition: { duration: 0.25 } },
 };
 
-/** Lanes from room state. Km before this round = score minus what the round gave. */
-function racersOf(state: RoomState, revealed: boolean): Racer[] {
+/** Trees from room state. Km before this round = score minus what the round gave. */
+function climbersOf(state: RoomState, revealed: boolean): Climber[] {
   const cast = castOf(state.players);
   const rows = new Map((state.round?.reveal ?? []).map((r) => [r.nickname, r]));
   return [...state.players]
@@ -213,8 +213,6 @@ function racersOf(state: RoomState, revealed: boolean): Racer[] {
       };
     });
 }
-
-const trackLabels = (t: Dict) => ({ start: t.startLabel, finish: t.finish, deepCut: t.tiers[4] });
 
 /** TV screens are drawn for 1600 x 900 and scaled to fit whatever the TV reports. */
 function useTvScale() {
@@ -301,7 +299,7 @@ function Kick({ t, name, onKick, style }: { t: Dict; name: string; onKick: (nick
   );
 }
 
-const critterProps = (c: { critter: Racer["critter"]; color: string }) => ({ kind: c.critter, color: c.color });
+const critterProps = (c: { critter: Climber["critter"]; color: string }) => ({ kind: c.critter, color: c.color });
 
 function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: RoomState; deadline: number; onKick: (nickname: string) => void; onEnd: () => void }) {
   const r = state.round!;
@@ -345,8 +343,8 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
       </div>
       {/* With more players the names above need the room */}
       {!crowd && (
-        <div className="panel" style={{ width: "100%", maxWidth: 1200, padding: "12px 24px" }}>
-          <RaceTrack racers={racersOf(state, false)} max={state.room.rounds_total * 100} animate={false} laneH={44} labels={trackLabels(t)} />
+        <div className="forest" style={{ width: "100%", maxWidth: 1300 }}>
+          <Forest all={climbersOf(state, false)} animate={false} height={330} label={t.scores} />
         </div>
       )}
     </div>
@@ -394,7 +392,7 @@ function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state:
   }, [podium, announce]);
 
   const cast = castOf(state.players);
-  if (!rows || !changes) return <OwlChecking t={t} />;
+  if (!rows || !changes) return REFEREE ? <OwlChecking t={t} /> : null;
   return (
     <AnimatePresence mode="wait">
       {podium ? (
@@ -411,20 +409,20 @@ const MOMENT_MS = 2900;
 
 /**
  * Answers one at a time (lowest score first). A deep cut stops everything for a
- * full-screen moment. Then the race: every animal moves forward by its points.
+ * full-screen moment. Then the forest: every tree grows by its points and finds its new place.
  */
 function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: boolean; onNext: () => Promise<boolean> }) {
   const rows = [...(state.round!.reveal ?? [])].reverse();
   const [shown, setShown] = useState(0);
   const [moment, setMoment] = useState<RevealRow | null>(null);
-  const [stage, setStage] = useState<"answers" | "race">("answers");
+  const [stage, setStage] = useState<"answers" | "forest">("answers");
   const [burst, setBurst] = useState(0);
 
   useEffect(() => {
     if (stage !== "answers") return;
     const afterDeep = isDeep(rows[shown - 1]);
     if (shown >= rows.length) {
-      const id = setTimeout(() => setStage("race"), afterDeep ? MOMENT_MS + 1200 : 2600);
+      const id = setTimeout(() => setStage("forest"), afterDeep ? MOMENT_MS + 1200 : 2600);
       return () => clearTimeout(id);
     }
     // Big groups go faster, so the reveal never drags.
@@ -448,14 +446,14 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
     return () => clearTimeout(id);
   }, [moment]);
 
-  const racers = racersOf(state, true);
-  const duration = raceDuration(racers);
-  const star = moment && racers.find((r) => r.nickname === moment.nickname);
+  const climbers = climbersOf(state, true);
+  const duration = forestDuration(climbers);
+  const star = moment && climbers.find((r) => r.nickname === moment.nickname);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <DeepCutMoment show={!!moment} name={moment?.nickname ?? ""} answer={moment?.matched ?? moment?.input ?? ""} label={t.tiers[4]} critter={star?.critter} color={star?.color} />
-      <h2 className="tv-prompt" style={{ fontSize: 38 }}>{state.round!.prompt}</h2>
+      {stage === "answers" && <h2 className="tv-prompt" style={{ fontSize: 38 }}>{state.round!.prompt}</h2>}
 
       {stage === "answers" ? (
         <>
@@ -471,26 +469,25 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
           )}
         </>
       ) : (
-        <div className="tv-race">
+        <>
           {burst > 0 && <Confetti key={burst} count={40} spread={900} />}
-          <div className="panel" style={{ padding: "16px 24px" }}>
-            <RaceTrack
-              racers={racers}
-              max={state.room.rounds_total * 100}
-              laneH={Math.min(96, 610 / racers.length)}
-              labels={trackLabels(t)}
-              onJump={() => sound?.whoosh()}
-              onLand={(_, deep) => {
-                sound?.land(deep);
-                if (deep) setBurst((n) => n + 1);
+          <div className="row">
+            <h2 style={{ fontSize: 38 }}>{last ? t.finalScores : t.scores}</h2>
+            <NextButton seconds={Math.ceil(duration) + (last ? 5 : 7)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
+          </div>
+          <div className="forest">
+            <Forest
+              all={climbers}
+              label={t.scores}
+              onGrow={() => sound?.whoosh()}
+              onDeep={() => {
+                sound?.land(true);
+                setBurst((n) => n + 1);
               }}
+              onShuffle={() => sound?.land()}
             />
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <Standings racers={racers} title={last ? t.finalScores : t.scores} revealAfter={duration} />
-            <NextButton seconds={Math.ceil(duration) + (last ? 5 : 8)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
-          </div>
-        </div>
+        </>
       )}
     </div>
   );

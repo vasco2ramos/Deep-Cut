@@ -99,4 +99,5 @@ When a game ends, answers that weren't on the lists go to an AI referee (the owl
 - No secrets: the function checks Vercel's OIDC token, and the same token pays for the model through Vercel AI Gateway. The team needs a card on file for the gateway's credit. Set `REFEREE_MODEL` on the function to change model.
 - Every verdict is kept in `answer_reviews`, so each answer is judged once per question. To undo one, set `ok = false` and delete its `ai-...` row from `answers`.
 - Closed lists (countries, capitals, elements...) accept other spellings but never new entries. See `list_categories.closed`.
+- Off by default. To switch it on: add a card in Vercel's AI Gateway, set `NEXT_PUBLIC_REFEREE=on` on the Vercel project and redeploy.
 - If the referee can't answer, the game ends as normal.

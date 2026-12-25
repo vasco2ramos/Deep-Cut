@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Critter, type CritterKind } from "@/components/Critters";
 import { RouteSign } from "@/components/icons";
-import { rnd } from "@/components/RaceTrack";
+import { rnd } from "@/lib/rnd";
 
 /**
  * Full-screen moment for a deep cut: the forest goes dark, a red trail slashes
