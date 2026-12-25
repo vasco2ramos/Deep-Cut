@@ -8,7 +8,8 @@ import { Confetti, CountUp, TierBars, tierColor } from "@/components/anim";
 import { CategoryIcon, RouteSign } from "@/components/icons";
 import { Journey } from "@/components/Journey";
 import { LogoMark } from "@/components/Logo";
-import { api, getLang, type OpenedPrompt, type PlayState, type SubmitResult } from "@/lib/client";
+import { SecondLookPanel } from "@/components/SecondLook";
+import { api, getLang, secondLook, type OpenedPrompt, type PlayState, type SecondLook, type SubmitResult } from "@/lib/client";
 import { T, TIER_POINTS, type Lang } from "@/lib/i18n";
 import { sound } from "@/lib/audio";
 import { SoundToggle } from "@/components/SoundToggle";
@@ -189,6 +190,7 @@ export function Game({ mode, category }: { mode: Mode; category?: string | null 
             <Results
               t={t}
               state={phase.state}
+              onRevised={(state) => setPhase({ kind: "done", state })}
               mode={mode}
               onAnother={() => {
                 tripStore(null);
@@ -262,9 +264,27 @@ function Answered({ t, prompt, result: r, onNext }: { t: Dict; prompt: OpenedPro
 
 const SQUARES = ["🟫", "🟩", "🟦", "🟪", "🟥"]; // same colours as the signs
 
-function Results({ t, state, mode, onAnother }: { t: Dict; state: PlayState; mode: Mode; onAnother: () => void }) {
+function Results({ t, state, mode, onAnother, onRevised }: { t: Dict; state: PlayState; mode: Mode; onAnother: () => void; onRevised: (state: PlayState) => void }) {
+  const [look, setLook] = useState<SecondLook[] | null>(null);
+  const unsure = state.results.some((r) => r.outcome === "no_match" && r.input);
   const [copied, setCopied] = useState(false);
   const max = state.total * TIER_POINTS[4];
+
+  // The referee checks answers that weren't on the lists, then the score updates in place.
+  useEffect(() => {
+    let on = true;
+    secondLook({ play: state.play_id }).then(async (found) => {
+      if (!on) return;
+      setLook(found);
+      if (!found.length) return;
+      const fresh = await api.getPlay(state.play_id).catch(() => null);
+      if (on && fresh) onRevised(fresh);
+    });
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.play_id]);
 
   function share() {
     const squares = state.results.map((r) => (r.tier && r.outcome === "scored" ? SQUARES[r.tier - 1] : "⬛")).join("");
@@ -298,6 +318,8 @@ function Results({ t, state, mode, onAnother }: { t: Dict; state: PlayState; mod
           )}
         </div>
       </div>
+      {!look && unsure && <p className="muted small" style={{ textAlign: "center" }}>{t.owl.checking}</p>}
+      {look && <SecondLookPanel t={t} rows={look} />}
       <ul className="results">
         {state.results.map((r, i) => (
           <motion.li key={r.idx} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.08 }}>

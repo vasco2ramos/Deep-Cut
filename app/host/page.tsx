@@ -11,7 +11,8 @@ import { DeepCutMoment } from "@/components/DeepCutMoment";
 import { RaceTrack, Standings, raceDuration, type Racer } from "@/components/RaceTrack";
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
-import { getLang, hostSecret, party, type PlayerSummary, type RevealRow, type RoomState } from "@/lib/client";
+import { OwlChecking, TvSecondLook, secondLookTime } from "@/components/SecondLook";
+import { getLang, hostSecret, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
@@ -126,6 +127,12 @@ function HostRoom({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round?.id, round?.revealed, everyone, deadline, attempt]);
 
+  // The referee starts as soon as the last round is in, while the TV plays it out.
+  const look = useRef<Promise<SecondLook[]> | null>(null);
+  const over = state?.room.status === "finished";
+  if (over && !look.current) look.current = secondLook({ code }, 25000);
+  if (state && !over) look.current = null;
+
   const stage = !state ? "off" : !round ? "lobby" : round.revealed ? "reveal" : "round";
   useEffect(() => sound?.music(stage), [stage]);
   useEffect(() => () => sound?.music("off"), []);
@@ -172,13 +179,15 @@ function HostRoom({ code }: { code: string }) {
         )}
         {showFinale && (
           <motion.div key="finale" {...fade}>
-            <HostFinale t={t} state={state} announce={announceFinale} onPlayAgain={rematch} />
+            <HostFinale t={t} state={state} look={look.current ?? NO_LOOK} announce={announceFinale} onPlayAgain={rematch} />
           </motion.div>
         )}
       </AnimatePresence>
     </div>
   );
 }
+
+const NO_LOOK = Promise.resolve<SecondLook[]>([]);
 
 const fade = {
   initial: { opacity: 0, y: 30 },
@@ -344,25 +353,57 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
   );
 }
 
-function HostFinale({ t, state, announce, onPlayAgain }: { t: Dict; state: RoomState; announce: () => void; onPlayAgain: () => void }) {
+function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state: RoomState; look: Promise<SecondLook[]>; announce: () => void; onPlayAgain: () => void }) {
   const [rows, setRows] = useState<PlayerSummary[] | null>(null);
+  const [changes, setChanges] = useState<SecondLook[] | null>(null);
+  const [podium, setPodium] = useState(false);
   const { code } = state.room;
+
+  // The referee started when the last round ended, so it has usually finished by now.
   useEffect(() => {
-    // Without the summary there are no awards, but the podium still works from the scores.
-    const plain = () =>
-      [...state.players]
+    let on = true;
+    look.then(async (found) => {
+      // Without the summary there are no awards, but the podium still works from the scores.
+      const plain = [...state.players]
         .sort((a, b) => b.score - a.score)
         .map((p) => ({ nickname: p.nickname, score: p.score, deep_cuts: 0, shortcuts: 0, scored: 0, duplicates: 0, misses: 0, best: null }));
-    party.summary(code).then(setRows).catch(() => setRows(plain()));
+      const summary = await party.summary(code).catch(() => plain);
+      if (!on) return;
+      setRows(summary);
+      setChanges(found);
+    });
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, look]);
+
+  useEffect(() => {
+    if (!changes) return;
+    const id = setTimeout(() => setPodium(true), changes.length ? secondLookTime(changes.length) * 1000 : 0);
+    return () => clearTimeout(id);
+  }, [changes]);
+
+  useEffect(() => {
+    if (!podium) return;
     sound?.deepCut();
     // Repeated so a phone that was asleep or reloading still catches it.
     announce();
     const id = setInterval(announce, 4000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, announce]);
-  if (!rows) return <p className="muted">{t.loading}</p>;
-  return <TvFinale t={t} rows={rows} cast={castOf(state.players)} onPlayAgain={onPlayAgain} />;
+  }, [podium, announce]);
+
+  const cast = castOf(state.players);
+  if (!rows || !changes) return <OwlChecking t={t} />;
+  return (
+    <AnimatePresence mode="wait">
+      {podium ? (
+        <motion.div key="podium" {...fade}><TvFinale t={t} rows={rows} cast={cast} onPlayAgain={onPlayAgain} /></motion.div>
+      ) : (
+        changes.length > 0 && <motion.div key="look" {...fade}><TvSecondLook t={t} rows={changes} cast={cast} /></motion.div>
+      )}
+    </AnimatePresence>
+  );
 }
 
 const isDeep = (r?: RevealRow) => !!r && r.outcome === "scored" && r.tier === 5;
