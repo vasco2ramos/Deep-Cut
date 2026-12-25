@@ -63,8 +63,8 @@ Note: the production database was migrated through the Supabase connector, so it
 
 ## Content and repetition (Dec 2026)
 
-- 176 live prompts across 10 categories (countries, capitals, places, nature, food, arts, myths, science, sport, languages).
-- Hand-written EN/PT/IT lists live in `content/lists_data.py`; `content/build_extra_seed.py` turns them into a JSON payload with
+- 218 live prompts across 12 categories (countries, capitals, places, nature, food, fashion, brands, arts, myths, science, sport, languages).
+- Hand-written EN/PT/IT lists live in `content/lists_data.py` and `content/lists_brands.py`; `content/build_extra_seed.py` turns them into a JSON payload with
   wordfreq familiarity and warns about clashing names. `public.dc_import_lists(jsonb)` upserts a payload and rebuilds prompts.
 - Random trips pick the prompts a player has seen least, at most two per category. Party rounds avoid repeats for everyone at
   the table and never use the same category twice in a row. The daily set skips the last 25 days and mixes categories.
@@ -84,3 +84,9 @@ Solo games follow a little red hood along a forest path. When a party game ends,
 - The TV broadcasts `finale` when its podium appears, and phones wait for it (60 s fallback) so they don't give away the result.
 - Per-frame movement (timer ring, solo path) is written straight to the DOM. React renders only when something changes.
 - The device's "reduce motion" setting is respected through `components/Providers.tsx`.
+
+## Rooms
+
+- Players pick their animal in the lobby (`room_players.critter`). The scarf colour goes with the animal.
+- The host can remove players and end a round early. Removed players stay in the table as inactive, so rejoining restores their score.
+- Play again (`dc_room_rematch`) starts a new room under the same code and archives the old one, so its questions still count as seen.
