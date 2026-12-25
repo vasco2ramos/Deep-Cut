@@ -260,7 +260,7 @@ export function RaceTrack({
             <motion.g
               initial={{ x: fx, y }}
               animate={moving ? { x: tx, y: ys } : { x: fx, y }}
-              transition={{ x: { delay: d, duration: dur, ease: "linear" }, y: { delay: d, duration: dur, ease: eases } }}
+              transition={{ x: { delay: d, duration: dur, ease: "linear" }, y: moving ? { delay: d, duration: dur, ease: eases } : { duration: 0.4, ease: "easeInOut" } }}
             >
               <motion.g
                 style={{ originX: 0.5, originY: 1 }}
