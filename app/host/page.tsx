@@ -104,6 +104,14 @@ function HostRoom({ code }: { code: string }) {
     return !!secret && act(() => party.startRound(code, secret));
   };
 
+  const kick = (nickname: string) => secret && act(() => party.kick(code, secret, nickname));
+  const endRound = () => secret && act(() => party.endRound(code, secret));
+  const rematch = () => {
+    if (!secret) return;
+    setFinaleReady(false);
+    act(() => party.rematch(code, secret));
+  };
+
   // Reveal automatically when time is up or everyone has answered.
   const round = state?.round;
   const everyone = !!state && state.players.length > 0 && (round?.answered ?? 0) >= state.players.length;
@@ -149,12 +157,12 @@ function HostRoom({ code }: { code: string }) {
       <AnimatePresence mode="wait">
         {!round && (
           <motion.div key="lobby" {...fade}>
-            <Lobby t={t} state={state} onStart={start} />
+            <Lobby t={t} state={state} onStart={start} onKick={kick} />
           </motion.div>
         )}
         {live && (
           <motion.div key={`live-${round.id}`} {...fade}>
-            <LiveRound t={t} state={state} deadline={deadline} />
+            <LiveRound t={t} state={state} deadline={deadline} onKick={kick} onEnd={endRound} />
           </motion.div>
         )}
         {round?.revealed && !showFinale && (
@@ -164,7 +172,7 @@ function HostRoom({ code }: { code: string }) {
         )}
         {showFinale && (
           <motion.div key="finale" {...fade}>
-            <HostFinale t={t} state={state} announce={announceFinale} />
+            <HostFinale t={t} state={state} announce={announceFinale} onPlayAgain={rematch} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -180,7 +188,7 @@ const fade = {
 
 /** Lanes from room state. Km before this round = score minus what the round gave. */
 function racersOf(state: RoomState, revealed: boolean): Racer[] {
-  const cast = castOf(state.players.map((p) => p.nickname));
+  const cast = castOf(state.players);
   const rows = new Map((state.round?.reveal ?? []).map((r) => [r.nickname, r]));
   return [...state.players]
     .sort((a, b) => byName(a.nickname, b.nickname))
@@ -211,9 +219,9 @@ function useTvScale() {
   return { "--tv": scale } as React.CSSProperties;
 }
 
-function Lobby({ t, state, onStart }: { t: Dict; state: RoomState; onStart: () => void }) {
+function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onStart: () => void; onKick: (nickname: string) => void }) {
   const [qr, setQr] = useState("");
-  const cast = castOf(state.players.map((x) => x.nickname));
+  const cast = castOf(state.players);
   const url = typeof window !== "undefined" ? `${location.origin}/join?code=${state.room.code}` : "";
   useEffect(() => {
     if (url) QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#14110f", light: "#f3ece4" } }).then(setQr);
@@ -246,14 +254,19 @@ function Lobby({ t, state, onStart }: { t: Dict; state: RoomState; onStart: () =
                 initial={{ y: -80, opacity: 0, scaleY: 1.2 }}
                 animate={{ y: 0, opacity: 1, scaleY: 1 }}
                 transition={{ type: "spring", stiffness: 380, damping: 15 }}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
+                exit={{ scale: 0, opacity: 0 }}
+                style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
               >
+                <Kick t={t} name={p.nickname} onKick={onKick} style={{ position: "absolute", top: 0, right: 8 }} />
                 <motion.div
                   style={{ originY: 1 }}
                   animate={{ scaleY: [1, 1.05, 1] }}
                   transition={{ duration: 1.7 + (i % 4) * 0.2, repeat: Infinity, ease: "easeInOut" }}
                 >
-                  <Critter {...critterProps(cast.get(p.nickname)!)} size={104} />
+                  {/* a new pick pops in */}
+                  <motion.div key={p.critter} initial={{ scale: 0.3, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 15 }}>
+                    <Critter {...critterProps(cast.get(p.nickname)!)} size={104} />
+                  </motion.div>
                 </motion.div>
                 <span className="display" style={{ fontSize: 21, fontWeight: 600 }}>
                   {p.nickname} <span className="muted small">{p.lang.toUpperCase()}</span>
@@ -270,11 +283,20 @@ function Lobby({ t, state, onStart }: { t: Dict; state: RoomState; onStart: () =
   );
 }
 
+/** Small cross to drop someone who left. They can join again and keep their score. */
+function Kick({ t, name, onKick, style }: { t: Dict; name: string; onKick: (nickname: string) => void; style?: React.CSSProperties }) {
+  return (
+    <button className="kick" aria-label={t.remove(name)} title={t.remove(name)} onClick={() => onKick(name)} style={style}>
+      <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M2 2l8 8M10 2l-8 8" /></svg>
+    </button>
+  );
+}
+
 const critterProps = (c: { critter: Racer["critter"]; color: string }) => ({ kind: c.critter, color: c.color });
 
-function LiveRound({ t, state, deadline }: { t: Dict; state: RoomState; deadline: number }) {
+function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: RoomState; deadline: number; onKick: (nickname: string) => void; onEnd: () => void }) {
   const r = state.round!;
-  const cast = castOf(state.players.map((p) => p.nickname));
+  const cast = castOf(state.players);
   const crowd = state.players.length > 6;
   useEffect(() => {
     let last = 0;
@@ -302,11 +324,16 @@ function LiveRound({ t, state, deadline }: { t: Dict; state: RoomState; deadline
             style={{ paddingLeft: 10, fontSize: crowd ? 28 : 22 }}
           >
             <Critter {...critterProps(cast.get(p.nickname)!)} size={crowd ? 76 : 48} />
-            {p.nickname}{p.answered ? " ✓" : ""}
+            {p.nickname}{p.answered ? " ✓" : <Kick t={t} name={p.nickname} onKick={onKick} />}
           </motion.span>
         ))}
       </div>
-      <p className="muted" style={{ fontSize: 22 }}>{t.answered(r.answered, state.players.length)}</p>
+      <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+        <span className="muted" style={{ fontSize: 22 }}>{t.answered(r.answered, state.players.length)}</span>
+        {r.answered > 0 && r.answered < state.players.length && (
+          <button className="ghost" onClick={onEnd} style={{ padding: "10px 18px" }}>{t.skipWait}</button>
+        )}
+      </div>
       {/* With more players the names above need the room */}
       {!crowd && (
         <div className="panel" style={{ width: "100%", maxWidth: 1200, padding: "12px 24px" }}>
@@ -317,7 +344,7 @@ function LiveRound({ t, state, deadline }: { t: Dict; state: RoomState; deadline
   );
 }
 
-function HostFinale({ t, state, announce }: { t: Dict; state: RoomState; announce: () => void }) {
+function HostFinale({ t, state, announce, onPlayAgain }: { t: Dict; state: RoomState; announce: () => void; onPlayAgain: () => void }) {
   const [rows, setRows] = useState<PlayerSummary[] | null>(null);
   const { code } = state.room;
   useEffect(() => {
@@ -335,7 +362,7 @@ function HostFinale({ t, state, announce }: { t: Dict; state: RoomState; announc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, announce]);
   if (!rows) return <p className="muted">{t.loading}</p>;
-  return <TvFinale t={t} rows={rows} cast={castOf(state.players.map((p) => p.nickname))} onPlayAgain={() => (location.href = "/host")} />;
+  return <TvFinale t={t} rows={rows} cast={castOf(state.players)} onPlayAgain={onPlayAgain} />;
 }
 
 const isDeep = (r?: RevealRow) => !!r && r.outcome === "scored" && r.tier === 5;

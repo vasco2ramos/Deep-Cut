@@ -11,9 +11,14 @@ export type Cast = Map<string, { critter: CritterKind; color: string }>;
 /** Same order on every device. localeCompare would sort differently per phone language. */
 export const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** One animal and scarf per player, so the TV and every phone agree. */
-export function castOf(names: string[]): Cast {
+/** Each player's animal, as stored with the room. The scarf colour goes with the animal. */
+export function castOf(players: { nickname: string; critter: number | null }[]): Cast {
   return new Map(
-    [...names].sort(byName).map((n, i) => [n, { critter: CRITTERS[i % CRITTERS.length], color: PLAYER_COLORS[i % PLAYER_COLORS.length] }]),
+    [...players]
+      .sort((a, b) => byName(a.nickname, b.nickname))
+      .map((p, i) => {
+        const n = p.critter ?? i % CRITTERS.length;
+        return [p.nickname, { critter: CRITTERS[n], color: PLAYER_COLORS[n] }];
+      }),
   );
 }
