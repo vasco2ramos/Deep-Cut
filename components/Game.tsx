@@ -9,7 +9,7 @@ import { CategoryIcon, RouteSign } from "@/components/icons";
 import { Journey } from "@/components/Journey";
 import { LogoMark } from "@/components/Logo";
 import { SecondLookPanel } from "@/components/SecondLook";
-import { REFEREE, api, getLang, secondLook, type OpenedPrompt, type PlayState, type SecondLook, type SubmitResult } from "@/lib/client";
+import { api, getLang, secondLook, type OpenedPrompt, type PlayState, type SecondLook, type SubmitResult } from "@/lib/client";
 import { T, TIER_POINTS, type Lang } from "@/lib/i18n";
 import { sound } from "@/lib/audio";
 import { SoundToggle } from "@/components/SoundToggle";
@@ -317,7 +317,7 @@ function Results({ t, state, mode, onAnother, onRevised }: { t: Dict; state: Pla
           )}
         </div>
       </div>
-      {REFEREE && !look && unsure && <p className="muted small" style={{ textAlign: "center" }}>{t.owl.checking}</p>}
+      {!look && unsure && <p className="muted small patient" style={{ textAlign: "center" }}>{t.owl.checking}</p>}
       {look && <SecondLookPanel t={t} rows={look} />}
       <ul className="results panel">
         {state.results.map((r, i) => (

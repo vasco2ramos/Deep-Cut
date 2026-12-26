@@ -96,10 +96,11 @@ Solo games follow a little red hood along a forest path. When a party game ends,
 When a game ends, answers that weren't on the lists go to an AI referee (the owl). Accepted ones score at once and join the list for later games.
 
 - Flow: `app/api/referee` (Vercel) → `supabase/functions/referee` → `dc_review_pending`, the model, `dc_review_store`, `dc_review_score`.
-- No secrets: the function checks Vercel's OIDC token, and the same token pays for the model through Vercel AI Gateway. The team needs a card on file for the gateway's credit. Set `REFEREE_MODEL` on the function to change model.
+- The function only answers our own Vercel project, which it checks with Vercel's OIDC token.
+- The models run on Groq's free plan (100 requests a day per model, one request per game). Three are tried in order; change them with the `REFEREE_MODELS` secret.
 - Every verdict is kept in `answer_reviews`, so each answer is judged once per question. To undo one, set `ok = false` and delete its `ai-...` row from `answers`.
 - Closed lists (countries, capitals, elements...) accept other spellings but never new entries. See `list_categories.closed`.
-- Off by default. To switch it on: add a card in Vercel's AI Gateway, set `NEXT_PUBLIC_REFEREE=on` on the Vercel project and redeploy.
+- To switch it on, add a `GROQ_API_KEY` secret to the Supabase Edge Functions. To switch it off, remove it. No deploy needed.
 - If the referee can't answer, the game ends as normal.
 
 ## Keeping it smooth on a TV

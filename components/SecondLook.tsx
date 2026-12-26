@@ -32,7 +32,7 @@ export function Owl({ size = 150, thinking = false }: { size?: number; thinking?
 
 export function OwlChecking({ t }: { t: Dict }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, padding: "60px 0" }}>
+    <div className="patient" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, padding: "60px 0" }}>
       <Owl thinking size={200} />
       <p className="display" style={{ fontSize: 30, fontWeight: 600, textAlign: "center" }}>{t.owl.checking}</p>
     </div>

@@ -12,7 +12,7 @@ import { LegTitle, Ranks, Woods, goalOf, journey, useLeg, type Built, type Walke
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
 import { OwlChecking, TvSecondLook, secondLookTime } from "@/components/SecondLook";
-import { REFEREE, getLang, hostSecret, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook } from "@/lib/client";
+import { getLang, hostSecret, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
@@ -427,7 +427,7 @@ function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state:
   }, [podium, announce]);
 
   const cast = castOf(state.players);
-  if (!rows || !changes) return REFEREE ? <OwlChecking t={t} /> : null;
+  if (!rows || !changes) return <OwlChecking t={t} />;
   return (
     <AnimatePresence mode="wait">
       {podium ? (
