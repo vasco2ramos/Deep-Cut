@@ -152,6 +152,9 @@ function HostRoom({ code }: { code: string }) {
 
   return (
     <div className="tv" style={tvScale}>
+      {/* the map is ready before the first question */}
+      <link rel="preload" as="image" href="/map-back.webp" />
+      <link rel="preload" as="image" href="/map-near.webp" />
       <header className="row">
         <Logo size={44} />
         <div className="row" style={{ gap: 20 }}>
@@ -301,16 +304,12 @@ function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onSta
                 style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
               >
                 <Kick t={t} name={p.nickname} onKick={onKick} style={{ position: "absolute", top: 0, right: 8 }} />
-                <motion.div
-                  style={{ originY: 1 }}
-                  animate={{ scaleY: [1, 1.05, 1] }}
-                  transition={{ duration: 1.7 + (i % 4) * 0.2, repeat: Infinity, ease: "easeInOut" }}
-                >
+                <div className="breathe" style={{ animationDuration: `${1.7 + (i % 4) * 0.2}s` }}>
                   {/* a new pick pops in */}
                   <motion.div key={p.critter} initial={{ scale: 0.3, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 15 }}>
                     <Critter {...critterProps(cast.get(p.nickname)!)} size={104} />
                   </motion.div>
-                </motion.div>
+                </div>
                 <span className="display" style={{ fontSize: 21, fontWeight: 600 }}>
                   {p.nickname} <span className="muted small">{p.lang.toUpperCase()}</span>
                 </span>

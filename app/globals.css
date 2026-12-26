@@ -37,6 +37,7 @@ html { background: #1b3d33; }
 
 /* The forest behind everything. Painted once: see scripts/paint-forest.tsx */
 .backdrop {
+  contain: strict; will-change: transform;
   position: fixed; inset: 0; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none;
   background:
     linear-gradient(rgba(13, 38, 32, 0.74), rgba(13, 38, 32, 0.5) 45%, rgba(13, 38, 32, 0.62)),
@@ -52,7 +53,41 @@ html { background: #1b3d33; }
   50% { opacity: 0.35; transform: translate(26px, -34px); }
   75% { opacity: 0.9; }
 }
-@media (prefers-reduced-motion: reduce) { .backdrop i { animation: none; opacity: 0.5; } }
+/* Nothing else moves while the TV map is on: that screen has enough to do */
+body:has(.tv .stage) .backdrop i { display: none; }
+
+/* Scenes made of layers, see components/Stage.tsx */
+.stage { position: relative; width: 100%; overflow: hidden; contain: paint; background: #6fa98a; }
+.stage > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mover { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
+.window { position: absolute; overflow: hidden; }
+.dust { position: absolute; aspect-ratio: 1; border-radius: 50%; background: #e9d6a8; }
+.smoke { position: absolute; aspect-ratio: 1; }
+.smoke i { position: absolute; inset: 0; border-radius: 50%; background: #f7f3e4; opacity: 0; animation: puff 4.4s ease-out infinite; }
+.smoke i + i { animation-delay: 2.2s; }
+@keyframes puff {
+  0% { opacity: 0; transform: scale(0.5); }
+  45% { opacity: 0.6; transform: translate(50%, -185%) scale(1.2); }
+  100% { opacity: 0; transform: translate(140%, -400%) scale(2); }
+}
+.breathe { transform-origin: 50% 100%; animation: breathe 2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scaleY(1.04); } }
+.bobbing { animation: bobbing 2.2s ease-in-out infinite; }
+@keyframes bobbing { 50% { transform: translateY(-8px) rotate(-2deg); } }
+.word { display: inline-block; margin-right: 0.28em; animation: rise 0.3s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+.leaf { position: absolute; width: 13px; height: 13px; border-radius: 0 75% 0 75%; }
+.ring { position: relative; flex-shrink: 0; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ring-half { position: absolute; top: 0; bottom: 0; width: 50%; overflow: hidden; }
+.ring-half > div { position: absolute; top: 0; width: 200%; height: 100%; }
+.ring-number { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ring-number.urgent { color: var(--bad); animation: beat 0.35s ease-out; }
+@keyframes beat { from { transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .backdrop i { animation: none; opacity: 0.5; }
+  .smoke i, .breathe, .bobbing, .word, .ring-number.urgent { animation: none; }
+}
 
 /* Cards: anything light, where text goes dark again */
 .panel, .chip, .rank, .plate, .reveal-card, .pill, .code-pill, .big-code span, .woods, .journey, .stump-sign, .langs button, button.ghost, .btn.ghost, input[type="text"] {
@@ -178,6 +213,8 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 
 /* ---------- TV host ---------- */
 .shell:has(.tv) { max-width: none; padding: 0; }
+/* Things that slide in from the side must not flash scrollbars, which would lay out the whole screen again */
+@media (min-width: 901px) and (min-aspect-ratio: 4/3) { html:has(.tv) { overflow: hidden; } }
 /* Drawn for 1600 x 900; --tv scales it to the real screen. */
 .tv { zoom: var(--tv, 1); min-height: calc(100dvh / var(--tv, 1)); padding: 28px 56px; display: flex; flex-direction: column; gap: 24px; }
 .tv h1 { font-size: 72px; }
@@ -197,9 +234,12 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 /* A little window on the forest, following one traveller */
 .journey { position: relative; overflow: hidden; border-radius: 14px; }
 .journey-strip { background: url(/forest-strip.webp) 0 0 / 100% 100%; will-change: transform; }
-.journey-note { position: absolute; top: 8px; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 5px; border-radius: 999px; background: var(--panel); font: 600 16px "Fredoka Variable", sans-serif; box-shadow: var(--shadow); white-space: nowrap; }
+.journey-note { position: absolute; top: 8px; left: 50%; transform: translate(-50%, 0); display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 5px; border-radius: 999px; background: var(--panel); font: 600 16px "Fredoka Variable", sans-serif; box-shadow: var(--shadow); white-space: nowrap; }
 
 /* Podium of tree stumps */
+/* Stumps grow out of the ground: everything below the grass line is cut off */
+.stumps { display: flex; align-items: flex-end; justify-content: center; gap: 22px; clip-path: inset(-600px -60px 0 -60px); }
+.stump-column { display: flex; flex-direction: column; align-items: center; flex: 0 1 220px; min-width: 0; }
 .stump { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 44px; background: linear-gradient(90deg, #3f2d20, #7d5a3d 30%, #a67c55 62%, #5b412d); clip-path: none; border-radius: 0 0 10px 10px; }
 .stump-top { position: absolute; top: -20px; left: -5px; right: -5px; height: 46px; border-radius: 50%; border: 5px solid #5b412d; background: repeating-radial-gradient(ellipse at 48% 50%, #ecc893 0 7px, #d2a267 8px 9px); }
 .stump-sign { width: 88%; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 8px; background: var(--panel); border-top: 7px solid; border-radius: 10px; box-shadow: 0 3px 8px rgba(20, 10, 4, 0.4); }

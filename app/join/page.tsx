@@ -341,8 +341,8 @@ function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>
 /** Gentle floating motion for waiting screens. */
 function Bob({ children }: { children: React.ReactNode }) {
   return (
-    <motion.div animate={{ y: [0, -8, 0], rotate: [0, -3, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}>
+    <div className="bobbing">
       {children}
-    </motion.div>
+    </div>
   );
 }
