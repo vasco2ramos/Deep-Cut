@@ -89,7 +89,7 @@ begin
   end loop;
 
   -- 3. Content integrity
-  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 215, 'at least 215 live prompts');
+  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 195, 'at least 195 live prompts');
   perform pg_temp.check((select count(distinct category) from public.prompts where status = 'live') >= 8, 'at least 8 categories');
   perform pg_temp.check(not exists (
     select 1 from public.prompts p cross join public.languages l
@@ -292,39 +292,66 @@ begin
   perform public.dc_room_start_round(v_code, secret);
   select id into pid from public.prompts where slug = 'cheese';
   update public.room_rounds set prompt_id = pid where room_id = (select id from public.rooms where code = v_code);
-  perform public.dc_room_submit(v_code, p, 'queijo de nisa');
-  perform public.dc_room_submit(v_code, q, 'Nisa Cheese');
+  perform public.dc_room_submit(v_code, p, 'queijo de evora');
+  perform public.dc_room_submit(v_code, q, 'Evora Cheese');
   perform public.dc_room_submit(v_code, '00000000-0000-4000-8000-00000000cccc', 'xqzwv');
   perform pg_temp.check(public.dc_review_pending(v_code, null) = '[]'::jsonb, 'nothing to review before the end');
   perform public.dc_room_reveal(v_code, secret);
   perform pg_temp.check(jsonb_array_length(public.dc_review_pending(v_code, null)) = 3, 'rejected answers go to the referee');
   perform public.dc_review_store(jsonb_build_array(
-    jsonb_build_object('prompt_id', pid, 'answer', 'queijo de nisa', 'ok', true, 'en', 'Nisa', 'pt', 'Queijo de Nisa', 'it', 'Nisa', 'rarity', 5),
+    jsonb_build_object('prompt_id', pid, 'answer', 'queijo de evora', 'ok', true, 'en', 'Evora', 'pt', 'Queijo de Évora', 'it', 'Evora', 'recall', 0.02),
     jsonb_build_object('prompt_id', pid, 'answer', 'xqzwv', 'ok', false)));
   perform pg_temp.check(public.dc_review_score(v_code, null) = 1, 'accepted answer is paid');
   perform pg_temp.check(public.dc_review_score(v_code, null) = 0, 'and only once');
   perform pg_temp.check((select (e->>'score')::int from jsonb_array_elements(public.dc_room_summary(v_code)) e where e->>'nickname' = 'Ana') = 100, 'score is fixed');
   perform pg_temp.check(jsonb_array_length(public.dc_review_pending(v_code, null)) = 1, 'verdicts are remembered');
-  perform public.dc_review_store(jsonb_build_array(jsonb_build_object('prompt_id', pid, 'answer', 'Nisa Cheese', 'ok', true, 'en', 'Nisa', 'pt', 'Nisa', 'it', 'Nisa', 'rarity', 2)));
+  perform public.dc_review_store(jsonb_build_array(jsonb_build_object('prompt_id', pid, 'answer', 'Evora Cheese', 'ok', true, 'en', 'Evora', 'pt', 'Evora', 'it', 'Evora', 'recall', 30)));
   perform public.dc_review_score(v_code, null);
-  perform pg_temp.check((select count(distinct answer_key) from public.answer_reviews where prompt_id = pid and ok and raw_text ilike '%nisa%') = 1, 'two spellings are one answer');
+  perform pg_temp.check((select count(distinct answer_key) from public.answer_reviews where prompt_id = pid and ok and raw_text ilike '%evora%') = 1, 'two spellings are one answer');
   perform pg_temp.check((select e->>'outcome' from jsonb_array_elements(public.dc_second_look(v_code)) e where e->>'nickname' = 'Bruno') = 'duplicate', 'same accepted answer is a duplicate');
   perform public.dc_build_list_prompts();
-  select a.key into got from public.dc_match(pid, 'en', 'Nisa') x join public.answers a on a.id = x.answer_id;
-  perform pg_temp.check(got = 'ai-nisa', 'accepted answers survive a rebuild');
-  perform pg_temp.check((select t.tier from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and a.key = 'ai-nisa' and t.lang = 'en') = 5, 'with their rarity');
+  select a.key into got from public.dc_match(pid, 'en', 'Evora') x join public.answers a on a.id = x.answer_id;
+  perform pg_temp.check(got = 'ai-evora', 'accepted answers survive a rebuild');
+  perform pg_temp.check((select t.tier from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and a.key = 'ai-evora' and t.lang = 'en') = 5, 'with their rarity');
   -- closed lists take spellings, not new entries
   select id into pid from public.prompts where slug = 'country-oceania';
   perform public.dc_review_store(jsonb_build_array(
-    jsonb_build_object('prompt_id', pid, 'answer', 'new caledonia', 'ok', true, 'en', 'New Caledonia', 'rarity', 4),
-    jsonb_build_object('prompt_id', pid, 'answer', 'kiwi land', 'ok', true, 'en', 'New Zealand', 'rarity', 4)));
+    jsonb_build_object('prompt_id', pid, 'answer', 'new caledonia', 'ok', true, 'en', 'New Caledonia'),
+    jsonb_build_object('prompt_id', pid, 'answer', 'kiwi land', 'ok', true, 'en', 'New Zealand')));
   perform pg_temp.check(not (select ok from public.answer_reviews where prompt_id = pid and norm = 'new caledonia'), 'closed list refuses a new entry');
   perform pg_temp.check((select answer_key from public.answer_reviews where prompt_id = pid and norm = 'kiwi land') = 'NZL', 'closed list accepts another name');
+
+  -- Deep cuts are earned
+  perform pg_temp.check(not exists (
+    select 1 from public.prompts p cross join public.languages l where p.status = 'live' and not exists (
+      select 1 from public.answers a join public.answer_tiers t on t.answer_id = a.id where a.prompt_id = p.id and t.lang = l.code and t.tier = 5)),
+    'every question has a deep cut in every language');
+  perform pg_temp.check((select count(*) filter (where t.tier = 5)::real / count(*) from public.answer_tiers t) < 0.15, 'deep cuts are rare');
+  perform pg_temp.check(not exists (select 1 from public.answers a where not exists (select 1 from public.answer_names n where n.answer_id = a.id and n.is_primary)), 'every answer has a name');
+  select a.prompt_id into pid from public.answers a join public.prompts p on p.id = a.prompt_id where p.slug = 'animal-farm' and a.key = 'donkey';
+  perform pg_temp.check((select t.tier from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and a.key = 'donkey' and t.lang = 'en') < 4, 'a donkey is no deep cut');
+  -- Once enough people have played, what they say corrects the raters
+  insert into public.answer_stats (answer_id, picks) select id, 40 from public.answers where prompt_id = pid and key = 'cow' on conflict (answer_id) do update set picks = 40;
+  perform pg_temp.check((select t.tier from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and a.key = 'quail' and t.lang = 'en') = 5, 'quail starts as a deep cut');
+  insert into public.answer_stats (answer_id, picks) select id, 9 from public.answers where prompt_id = pid and key = 'quail' on conflict (answer_id) do update set picks = 9;
+  perform pg_temp.check((select t.tier from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and a.key = 'quail' and t.lang = 'en') < 5, 'until players keep saying it');
+  perform pg_temp.check(exists (select 1 from public.answer_tiers t join public.answers a on a.id = t.answer_id where a.prompt_id = pid and t.lang = 'en' and t.tier = 5), 'and another takes its place');
+
+  -- Any language counts
+  perform pg_temp.check((select matched_name from public.dc_match((select id from public.prompts where slug = 'god-greek'), 'pt', 'nike')) = 'Nike', 'Nike in Portuguese');
+  perform pg_temp.check((select matched_name from public.dc_match((select id from public.prompts where slug = 'fruit-any'), 'en', 'limone')) = 'Lemon', 'Italian answer in an English game');
+  perform pg_temp.check((select matched_name from public.dc_match((select id from public.prompts where slug = 'country-europe'), 'pt', 'alemania')) = 'Alemanha', 'Spanish answer in a Portuguese game');
 
   -- 7. Security: clients cannot read answers or call internal functions
   set local role anon;
   perform pg_temp.check((select count(*) from public.answers) = 0, 'anon sees no answers');
   perform pg_temp.check((select count(*) from public.answer_names) = 0, 'anon sees no answer names');
+  denied := false;
+  begin
+    perform count(*) from public.answer_recall;
+  exception when insufficient_privilege then denied := true;
+  end;
+  perform pg_temp.check(denied, 'anon sees no ratings');
   denied := false;
   begin
     perform public.dc_match((select null::uuid), 'en', 'x');

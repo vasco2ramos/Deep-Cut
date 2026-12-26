@@ -75,7 +75,7 @@ export function SecondLookPanel({ t, rows }: { t: Dict; rows: SecondLook[] }) {
             <span>
               <strong>{r.answer}</strong>
               <br />
-              <span className="muted small">{r.outcome === "duplicate" ? t.owl.same : t.owl.counts}</span>
+              <span className="muted small">{r.outcome === "duplicate" ? t.owl.same : r.prompt ?? t.owl.counts}</span>
             </span>
           </span>
           <strong style={{ color: r.points ? tierColor(r.tier) : "var(--muted)", whiteSpace: "nowrap" }}>+{r.points} km</strong>
@@ -90,15 +90,15 @@ function Row({ t, row: r, delay, avatar }: { t: Dict; row: SecondLook; delay: nu
   return (
     <motion.div className="reveal-card" initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: delay - 0.6, duration: 0.35 }} style={{ borderColor: r.points ? tierColor(r.tier) : "var(--line)" }}>
       {avatar}
-      <span className="muted" style={{ width: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nickname}</span>
+      <span className="muted" style={{ width: 110, flex: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nickname}</span>
       {/* the crossed-out answer they typed gives way to the accepted one */}
-      <span style={{ flex: 1, display: "grid", fontSize: 28, fontWeight: 700 }}>
+      <span style={{ flex: 1, minWidth: 0, display: "grid", fontSize: 27, fontWeight: 700, lineHeight: 1.15 }}>
+        <span className="muted" style={{ gridArea: "2 / 1", fontSize: 16, fontWeight: 400 }}>{r.outcome === "duplicate" ? t.owl.same : r.tv ?? t.owl.counts}</span>
         <motion.span style={{ gridArea: "1 / 1", textDecoration: "line-through" }} initial={{ opacity: 0.5 }} animate={{ opacity: 0, y: -14 }} transition={{ delay, duration: 0.25 }}>{r.input}</motion.span>
         <motion.span style={{ gridArea: "1 / 1" }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={shown}>{r.answer}</motion.span>
       </span>
-      <motion.span className="muted" style={{ fontSize: 18 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={shown}>{r.outcome === "duplicate" ? t.owl.same : t.owl.counts}</motion.span>
       <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={shown}><RouteSign outcome={r.outcome} tier={r.tier} size={48} animate={false} /></motion.span>
-      <motion.span className="display" style={{ width: 120, textAlign: "right", fontSize: 28, fontWeight: 650, color: r.points ? tierColor(r.tier) : "var(--muted)" }} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={shown}>+{r.points} km</motion.span>
+      <motion.span className="display" style={{ width: 118, flex: "none", textAlign: "right", fontSize: 28, fontWeight: 650, color: r.points ? tierColor(r.tier) : "var(--muted)" }} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={shown}>+{r.points} km</motion.span>
     </motion.div>
   );
 }

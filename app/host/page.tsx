@@ -83,7 +83,7 @@ function Host() {
 }
 
 function HostRoom({ code }: { code: string }) {
-  const { state, deadline, apply, ping, announceFinale, error } = useRoom(code, false);
+  const { state, deadline, apply, ping, announceFinale, raiseCurtain, error } = useRoom(code, false);
   const tvScale = useTvScale();
   const secret = hostSecret(code);
   const [attempt, setAttempt] = useState(0);
@@ -144,6 +144,7 @@ function HostRoom({ code }: { code: string }) {
   const live = round && !round.revealed;
   const showTheFinale = async () => {
     setFinaleReady(true);
+    raiseCurtain();
     return true;
   };
   const lastRound = !!round && round.n >= state.room.rounds_total;
