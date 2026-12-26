@@ -12,7 +12,8 @@ const PROJECT = "prj_LBZvptiMIS8KYsOf7BiVj9hiHHk8";
 // Vercel signs with a team issuer or a global one, depending on the project's setting.
 const ISSUERS = [`https://oidc.vercel.com/${TEAM}`, "https://oidc.vercel.com"];
 const KEYS = new Map(ISSUERS.map((iss) => [iss, createRemoteJWKSet(new URL(`${iss}/.well-known/jwks`))]));
-const GROQ = Deno.env.get("GROQ_API_KEY");
+// Any secret with "groq" in its name will do, so a small slip in the name doesn't switch the referee off.
+const GROQ = (Deno.env.get("GROQ_API_KEY") ?? Object.entries(Deno.env.toObject()).find(([name]) => /groq/i.test(name))?.[1] ?? "").trim();
 // Best first. The free plan limits each model separately, so the next one takes over when one is used up or retired.
 const MODELS = (Deno.env.get("REFEREE_MODELS") ?? "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b").split(",").map((m) => m.trim());
 // The free plan allows 8,000 tokens a minute, question and answer together. Anything over this waits for a later game.
@@ -104,7 +105,11 @@ Deno.serve(async (req) => {
     return reply({ error: "not allowed" }, 401);
   }
 
-  if (!GROQ) return reply({ error: "referee off" }, 503);
+  if (!GROQ) {
+    // Names only, to help find a secret that was saved under another name.
+    console.warn(`referee off: no GROQ_API_KEY. Secrets here: ${Object.keys(Deno.env.toObject()).filter((n) => !/^(SUPABASE_|SB_|DENO_)/.test(n)).join(", ") || "none"}`);
+    return reply({ error: "referee off" }, 503);
+  }
 
   const body = await req.json().catch(() => ({}));
   const code = typeof body.code === "string" && /^[A-Za-z]{4}$/.test(body.code) ? body.code : null;
