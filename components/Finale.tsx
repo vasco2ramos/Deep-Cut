@@ -4,7 +4,8 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Confetti, CountUp, tierColor } from "@/components/anim";
 import { CRITTER_NAMES, Critter, Crown } from "@/components/Critters";
-import { GrandmasCottage } from "@/components/ForestArt";
+import { Fx } from "@/components/Stage";
+import { GrandmasCottage } from "@/components/Houses";
 import { RouteSign } from "@/components/icons";
 import type { PlayerSummary } from "@/lib/client";
 import type { Cast } from "@/lib/cast";
@@ -72,13 +73,13 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, position: "relative" }}>
           <Burst delay={PODIUM[0].delay + 1.2} />
           <div style={{ width: "100%" }}>
-            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 22 }}>
+            <div className="stumps">
               {podium.map((p) => {
                 const place = rows.indexOf(p);
                 const c = cast.get(p.nickname);
                 const { height, delay, bg, size } = PODIUM[place];
                 return (
-                  <div key={p.nickname} style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: "0 1 220px", minWidth: 0 }}>
+                  <Fx key={p.nickname} className="stump-column" moves={[{ at: delay, dur: 0.55, ease: "cubic-bezier(0.2, 0.9, 0.3, 1.1)", frames: [{ transform: `translateY(${height}px)` }, { transform: "none" }] }]}>
                     {place === 0 && (
                       <motion.div initial={{ y: -120, rotate: -30, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ delay: delay + 1.2, type: "spring", stiffness: 260, damping: 13 }}>
                         <Crown size={70} />
@@ -93,14 +94,14 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
                     >
                       {c && <Critter kind={c.critter} color={c.color} size={size} />}
                     </motion.div>
-                    <motion.div className="stump" initial={{ height: 26 }} animate={{ height }} transition={{ delay, duration: 0.5, ease: [0.2, 0.9, 0.3, 1.1] }}>
+                    <div className="stump" style={{ height }}>
                       <span className="stump-top" />
                       <div className="stump-sign" style={{ borderTopColor: bg }}>
                         <span className="display" style={{ fontSize: 25, fontWeight: 650, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: bg, marginRight: 7 }}>{place + 1}</span>{p.nickname}</span>
                         <span className="display" style={{ fontSize: 21 }}><CountUp value={p.score} /> km</span>
                       </div>
-                    </motion.div>
-                  </div>
+                    </div>
+                  </Fx>
                 );
               })}
             </div>
@@ -190,9 +191,9 @@ export function PhoneFinale({ t, lang, rows, me, cast }: { t: Dict; lang: Lang; 
         </motion.div>
         <span>{t.youPlaced(place, rows.length)}</span>
         {c && (
-          <motion.div animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 1.1 }}>
+          <div className="bobbing">
             <Critter kind={c.critter} color={c.color} size={130} />
-          </motion.div>
+          </div>
         )}
         {c && <span className="muted small">{t.youAre(CRITTER_NAMES[lang][c.critter])}</span>}
         <strong className="points"><CountUp value={mine.score} /> km</strong>

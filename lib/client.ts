@@ -1,13 +1,13 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
+import { RealtimeClient } from "@supabase/realtime-js";
 import { isLang, type Lang } from "./i18n";
 
-export const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  { auth: { persistSession: false } },
-);
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+// Only the realtime part of Supabase, and plain requests for the rest: a third less to download and start.
+export const realtime = new RealtimeClient(`${URL.replace(/^http/, "ws")}/realtime/v1`, { params: { apikey: KEY }, accessToken: async () => KEY });
 
 function store(key: string, value?: string): string | null {
   try {
@@ -72,9 +72,20 @@ export type SubmitResult = {
 };
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(fn, args);
-  if (error) throw new Error(error.message);
-  return data as T;
+  const res = await fetch(`${URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },
+    body: JSON.stringify(args),
+  });
+  const text = await res.text();
+  if (res.ok) return (text ? JSON.parse(text) : null) as T;
+  let message = `error ${res.status}`;
+  try {
+    message = JSON.parse(text).message ?? message;
+  } catch {
+    /* not from the database: a proxy or an outage */
+  }
+  throw new Error(message);
 }
 
 export const api = {

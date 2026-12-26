@@ -1,7 +1,8 @@
 "use client";
 
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Fx } from "@/components/Stage";
 import { TIER_POINTS } from "@/lib/i18n";
 
 const TIER_COLORS = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
@@ -9,77 +10,66 @@ const TIER_COLORS = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--
 const RAW_TIERS = ["#a08f78", "#6c9a4a", "#2f7f8a", "#7b4fa0", "#d23c2f"];
 export const tierColor = (tier: number | null | undefined) => (tier ? TIER_COLORS[tier - 1] : "var(--line)");
 
-/** Number that counts up from its previous value. */
-export function CountUp({ value, duration = 0.9, className }: { value: number; duration?: number; className?: string }) {
-  const mv = useMotionValue(0);
-  const rounded = useTransform(mv, (v) => Math.round(v).toString());
+/** Number that counts up from its previous value, about 20 steps a second: enough for the eye, light on a TV. */
+export function CountUp({ value, from = 0, duration = 0.9, className }: { value: number; from?: number; duration?: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef(from);
   useEffect(() => {
-    const controls = animate(mv, value, { duration, ease: [0.2, 0.8, 0.2, 1] as const });
-    return () => controls.stop();
-  }, [value, duration, mv]);
-  return <motion.span className={className}>{rounded}</motion.span>;
+    const start = shown.current;
+    if (start === value) return;
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const u = Math.min(1, (performance.now() - t0) / (duration * 1000));
+      shown.current = u === 1 ? value : start + (value - start) * (1 - Math.pow(1 - u, 4));
+      if (ref.current) ref.current.textContent = String(Math.round(shown.current));
+      if (u === 1) clearInterval(id);
+    }, 50);
+    return () => clearInterval(id);
+  }, [value, duration]);
+  // React writes the first number only; the timer owns the text after that.
+  const [first] = useState(from);
+  return <span ref={ref} className={className}>{first}</span>;
 }
 
 /**
- * Circular countdown. The ring is painted straight to the DOM every frame and
- * React only renders when the number changes. Pulses in the last 5 seconds.
+ * Circular countdown. Two half rings turn behind two windows, so the ring moves
+ * without being redrawn. React only renders when the number changes. Pulses in
+ * the last 5 seconds.
  */
 export function TimerRing({ deadline, total, size = 96 }: { deadline: number; total: number; size?: number }) {
-  const ring = useRef<SVGCircleElement>(null);
+  const left = useRef<HTMLDivElement>(null);
+  const right = useRef<HTMLDivElement>(null);
   const [secs, setSecs] = useState(() => Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
-  const stroke = size * 0.09;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
 
   useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      const left = Math.max(0, (deadline - Date.now()) / 1000);
-      if (ring.current) ring.current.style.strokeDashoffset = String(c * (1 - Math.min(1, left / total)));
-      setSecs(Math.ceil(left));
-      if (left > 0) raf = requestAnimationFrame(tick);
-    };
+    const ms = total * 1000;
+    const gone = Math.max(0, ms - (deadline - Date.now()));
+    // The left half empties during the first half of the time, then the right one.
+    const turning = [left, right].map((r, i) => {
+      const a = r.current!.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-180deg)" }], { delay: (i * ms) / 2, duration: ms / 2, fill: "both" });
+      a.currentTime = gone;
+      return a;
+    });
+    const tick = () => setSecs(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     tick();
-    return () => cancelAnimationFrame(raf);
-  }, [deadline, total, c]);
+    const id = setInterval(tick, 100);
+    return () => {
+      clearInterval(id);
+      turning.forEach((a) => a.cancel());
+    };
+  }, [deadline, total]);
 
   const urgent = secs <= 5;
+  const color = urgent ? "var(--bad)" : "var(--forest)";
+  const half = (sweep: 0 | 1) => (
+    <svg viewBox="0 0 100 100" aria-hidden><path d={`M50 4.5 A45.5 45.5 0 0 ${sweep} 50 95.5`} fill="none" stroke={color} strokeWidth="9" /></svg>
+  );
   return (
-    <div style={{ width: size, height: size, position: "relative", flexShrink: 0 }} role="timer">
-      <svg width={size} height={size} style={{ transform: "rotate(-90deg)", display: "block" }}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth={stroke} />
-        <circle
-          ref={ring}
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={urgent ? "var(--bad)" : "var(--forest)"}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          style={{ transition: "stroke 0.3s" }}
-        />
-      </svg>
-      <motion.span
-        key={urgent ? secs : "calm"}
-        className="display"
-        initial={urgent && secs > 0 ? { scale: 1.5 } : false}
-        animate={{ scale: 1 }}
-        transition={{ type: "spring", stiffness: 420, damping: 18 }}
-        style={{
-          position: "absolute",
-          inset: 0,
-          display: "grid",
-          placeItems: "center",
-          fontWeight: 650,
-          fontSize: size * 0.36,
-          color: urgent ? "var(--bad)" : "var(--text)",
-          fontVariantNumeric: "tabular-nums",
-        }}
-      >
-        {secs}
-      </motion.span>
+    <div className="ring" style={{ width: size, height: size }} role="timer">
+      <svg viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="45.5" fill="none" stroke="var(--line)" strokeWidth="9" /></svg>
+      <div className="ring-half" style={{ left: 0 }}><div ref={left} style={{ left: 0 }}>{half(0)}</div></div>
+      <div className="ring-half" style={{ left: "50%" }}><div ref={right} style={{ left: "-100%" }}>{half(1)}</div></div>
+      <span key={urgent ? secs : "calm"} className={`ring-number display${urgent && secs > 0 ? " urgent" : ""}`} style={{ fontSize: size * 0.36, color: urgent ? "var(--bad)" : "var(--text)" }}>{secs}</span>
     </div>
   );
 }
@@ -210,12 +200,11 @@ export function Confetti({ count = 28, spread = 360 }: { count?: number; spread?
   return (
     <div style={{ position: "absolute", left: "50%", top: "40%", pointerEvents: "none", zIndex: 5 }}>
       {pieces.map((p) => (
-        <motion.span
+        <Fx
           key={p.id}
-          initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
-          animate={{ x: p.x, y: [0, p.y, p.y + 320], opacity: [1, 1, 0], rotate: p.r }}
-          transition={{ duration: p.d * 1.6, ease: "easeOut" }}
-          style={{ position: "absolute", width: 13, height: 13, borderRadius: "0 75% 0 75%", background: p.c }}
+          className="leaf"
+          style={{ background: p.c }}
+          moves={[{ dur: p.d * 1.6, ease: "ease-out", frames: [{ transform: "translate(0, 0)", opacity: 1 }, { transform: `translate(${p.x / 2}px, ${p.y}px) rotate(${p.r / 2}deg)`, opacity: 1 }, { transform: `translate(${p.x}px, ${p.y + 320}px) rotate(${p.r}deg)`, opacity: 0 }] }]}
         />
       ))}
     </div>
@@ -228,15 +217,7 @@ export function WordReveal({ text, className }: { text: string; className?: stri
   return (
     <h2 className={className} aria-label={text}>
       {words.map((w, i) => (
-        <motion.span
-          key={i + w}
-          initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ delay: i * 0.06, duration: 0.3 }}
-          style={{ display: "inline-block", marginRight: "0.28em" }}
-        >
-          {w}
-        </motion.span>
+<span key={i + w} className="word" style={{ animationDelay: `${i * 0.06}s` }}>{w}</span>
       ))}
     </h2>
   );

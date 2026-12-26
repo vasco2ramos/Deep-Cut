@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Critter, type CritterKind } from "@/components/Critters";
+import { Fx } from "@/components/Stage";
 import { RouteSign } from "@/components/icons";
 import { rnd } from "@/lib/rnd";
 
@@ -53,13 +54,12 @@ export function DeepCutMoment({ show, name, answer, label, critter, color }: { s
             }}
           />
           {/* falling leaves */}
-          {Array.from({ length: 22 }, (_, k) => (
-            <motion.div
+          {Array.from({ length: 16 }, (_, k) => (
+            <Fx
               key={k}
-              initial={{ top: "-8%", rotate: 0, opacity: 0 }}
-              animate={{ top: "105%", rotate: 360 * (rnd(k + 5) > 0.5 ? 1 : -1), opacity: [0, 1, 1, 0.8] }}
-              transition={{ delay: 0.2 + rnd(k + 9) * 0.8, duration: 2.2 + rnd(k + 2), ease: "easeIn" }}
-              style={{ position: "absolute", left: `${rnd(k) * 100}%`, width: 18, height: 18, borderRadius: "0 70% 0 70%", background: ["#d23c2f", "#e8742c", "#f3a531", "#6c9a4a"][k % 4] }}
+              className="leaf"
+              style={{ top: 0, left: `${rnd(k) * 100}%`, width: 18, height: 18, background: ["#d23c2f", "#e8742c", "#f3a531", "#6c9a4a"][k % 4] }}
+              moves={[{ at: 0.2 + rnd(k + 9) * 0.8, dur: 2.2 + rnd(k + 2), ease: "ease-in", frames: [{ transform: "translateY(-8vh)", opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: `translateY(105vh) rotate(${rnd(k + 5) > 0.5 ? 360 : -360}deg)`, opacity: 0.8 }] }]}
             />
           ))}
           <div style={{ position: "relative", textAlign: "center", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
@@ -76,10 +76,10 @@ export function DeepCutMoment({ show, name, answer, label, critter, color }: { s
               </motion.div>
             </div>
             <motion.div
-              initial={{ y: 40, opacity: 0, letterSpacing: "0.5em" }}
-              animate={{ y: 0, opacity: 1, letterSpacing: "0.04em" }}
+              initial={{ y: 40, opacity: 0, scaleX: 1.3 }}
+              animate={{ y: 0, opacity: 1, scaleX: 1 }}
               transition={{ delay: 0.6, duration: 0.5 }}
-              style={{ fontFamily: "Fredoka Variable, sans-serif", fontSize: 120, fontWeight: 700, lineHeight: 1, textShadow: "0 6px 0 #962a20" }}
+              style={{ fontFamily: "Fredoka Variable, sans-serif", letterSpacing: "0.04em", fontSize: 120, fontWeight: 700, lineHeight: 1, textShadow: "0 6px 0 #962a20" }}
             >
               {label.toUpperCase()}
             </motion.div>

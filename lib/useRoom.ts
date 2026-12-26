@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { party, supabase, type RoomState } from "./client";
+import { party, realtime, type RoomState } from "./client";
 
 /** Everything except the clock, so a poll that brings no news doesn't re-render the screen. */
 const fingerprint = (s: RoomState) => JSON.stringify({ ...s, round: s.round && { ...s.round, seconds_left: 0 } });
@@ -18,7 +18,7 @@ export function useRoom(code: string | null, asPlayer: boolean) {
   const [finale, setFinale] = useState(false);
   const roundRef = useRef<string | null>(null);
   const printRef = useRef("");
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const channelRef = useRef<ReturnType<typeof realtime.channel> | null>(null);
   // Requests are numbered so a slow poll can't overwrite something newer.
   const issued = useRef(0);
   const applied = useRef(0);
@@ -65,7 +65,7 @@ export function useRoom(code: string | null, asPlayer: boolean) {
   useEffect(() => {
     if (!code) return;
     refresh();
-    const ch = supabase
+    const ch = realtime
       .channel(`room:${code}`)
       .on("broadcast", { event: "sync" }, () => refresh())
       .on("broadcast", { event: "finale" }, () => setFinale(true))
@@ -78,7 +78,7 @@ export function useRoom(code: string | null, asPlayer: boolean) {
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", wake);
-      supabase.removeChannel(ch);
+      realtime.removeChannel(ch);
       channelRef.current = null;
     };
   }, [code, refresh]);

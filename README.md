@@ -101,3 +101,8 @@ When a game ends, answers that weren't on the lists go to an AI referee (the owl
 - Closed lists (countries, capitals, elements...) accept other spellings but never new entries. See `list_categories.closed`.
 - Off by default. To switch it on: add a card in Vercel's AI Gateway, set `NEXT_PUBLIC_REFEREE=on` on the Vercel project and redeploy.
 - If the referee can't answer, the game ends as normal.
+
+## Keeping it smooth on a TV
+
+- The forest is a set of pictures in `public/`, painted from `components/ForestArt.tsx` by `scripts/paint-forest.tsx`. After changing the art, run the script and commit the pictures.
+- Whatever moves on top is its own layer and only changes `transform` or `opacity` (`components/Stage.tsx`), so nothing is redrawn per frame. Please don't animate anything inside a large SVG, or `top`, `height`, `filter` and the like.
