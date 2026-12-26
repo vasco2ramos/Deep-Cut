@@ -113,3 +113,7 @@ When a game ends, answers that weren't on the lists go to an AI referee (the owl
 
 - The forest is a set of pictures in `public/`, painted from `components/ForestArt.tsx` by `scripts/paint-forest.tsx`. After changing the art, run the script and commit the pictures.
 - Whatever moves on top is its own layer and only changes `transform` or `opacity` (`components/Stage.tsx`), so nothing is redrawn per frame. Please don't animate anything inside a large SVG, or `top`, `height`, `filter` and the like.
+
+## The owl's show
+
+When a party game ends and the referee has judged something, the TV puts on `components/OwlShow.tsx` before the podium: each unknown answer goes on stage, the owl (lines in `lib/owlLines.ts`) keeps everyone waiting, and the animal is paid or dropped through the trapdoor. `programme()` picks the order: good and bad news alternate, the best win comes last and is announced as a "no" first. More than three rejections get a quick round. `dc_owl_show` feeds it. Nothing judged, no show.
