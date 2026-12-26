@@ -89,7 +89,7 @@ begin
   end loop;
 
   -- 3. Content integrity
-  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 195, 'at least 195 live prompts');
+  perform pg_temp.check((select count(*) from public.prompts where status = 'live') >= 230, 'at least 230 live prompts');
   perform pg_temp.check((select count(distinct category) from public.prompts where status = 'live') >= 8, 'at least 8 categories');
   perform pg_temp.check(not exists (
     select 1 from public.prompts p cross join public.languages l
