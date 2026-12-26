@@ -115,16 +115,19 @@ function Join() {
 }
 
 function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; name: string; onLeave: (why?: string) => void }) {
-  const { state, deadline, finale, apply, ping, error } = useRoom(code, true);
+  const { state, deadline, finale, apply, ping, raiseCurtain, error } = useRoom(code, true);
   const t = T[lang];
   const [finalReady, setFinalReady] = useState(false);
   const roomDone = state?.room.status === "finished";
   // The TV says when its finale starts, so phones don't spoil it. This is only the fallback.
   useEffect(() => {
     if (!roomDone) return setFinalReady(false);
-    const id = setTimeout(() => setFinalReady(true), 60000);
+    const id = setTimeout(() => {
+      setFinalReady(true);
+      raiseCurtain();
+    }, 60000);
     return () => clearTimeout(id);
-  }, [roomDone]);
+  }, [roomDone, raiseCurtain]);
 
   useEffect(() => {
     ping(); // tell the TV someone joined

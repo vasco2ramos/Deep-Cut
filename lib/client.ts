@@ -108,6 +108,9 @@ export type SecondLook = {
   tier: number;
   points: number;
   outcome: "scored" | "duplicate";
+  /** The question, in the player's language and in the TV's. */
+  prompt?: string;
+  tv?: string | null;
 };
 
 /**

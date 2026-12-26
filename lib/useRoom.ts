@@ -23,10 +23,19 @@ export function useRoom(code: string | null, asPlayer: boolean) {
   const issued = useRef(0);
   const applied = useRef(0);
 
+  // The referee may fix scores while the last round is still playing out on the TV.
+  // Hold the game as it ended until the finale, so the owl gets to break the news.
+  const ended = useRef(false);
+  const curtain = useRef(false);
+
   const commit = useCallback((s: RoomState, n: number) => {
     if (n < applied.current) return;
     applied.current = n;
     setError(null);
+    const over = s.room.status === "finished";
+    if (over && ended.current && !curtain.current) return;
+    ended.current = over;
+    if (!over) curtain.current = false;
     const print = fingerprint(s);
     if (print !== printRef.current) {
       printRef.current = print;
@@ -62,13 +71,23 @@ export function useRoom(code: string | null, asPlayer: boolean) {
   /** TV only: tells the phones the finale is on screen. */
   const announceFinale = useCallback(() => send("finale"), [send]);
 
+  /** The finale is on screen: show the final scores. */
+  const raiseCurtain = useCallback(() => {
+    if (curtain.current) return;
+    curtain.current = true;
+    refresh();
+  }, [refresh]);
+
   useEffect(() => {
     if (!code) return;
     refresh();
     const ch = realtime
       .channel(`room:${code}`)
       .on("broadcast", { event: "sync" }, () => refresh())
-      .on("broadcast", { event: "finale" }, () => setFinale(true))
+      .on("broadcast", { event: "finale" }, () => {
+        setFinale(true);
+        raiseCurtain();
+      })
       .subscribe();
     channelRef.current = ch;
     const id = setInterval(refresh, 2000);
@@ -81,7 +100,7 @@ export function useRoom(code: string | null, asPlayer: boolean) {
       realtime.removeChannel(ch);
       channelRef.current = null;
     };
-  }, [code, refresh]);
+  }, [code, refresh, raiseCurtain]);
 
-  return { state, error, deadline, finale, apply, ping, announceFinale };
+  return { state, error, deadline, finale, apply, ping, announceFinale, raiseCurtain };
 }

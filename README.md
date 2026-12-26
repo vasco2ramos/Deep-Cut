@@ -29,7 +29,13 @@ Open http://localhost:3000.
 
 ### Rarity
 
-Each answer has a tier per language (1 = most common, 5 = rarest; 10/25/50/75/100 points), set by percentile of a familiarity score (`wordfreq` Zipf frequency of the name in that language). `answer_stats` counts real picks; blending those into tiers is milestone M3.
+Every answer has a *recall* per language in `answer_recall`: of 100 ordinary people given that exact question and a few minutes, how many would come up with it. Two raters judged each one independently (they agree on the order at 0.96) and the mean is stored. Tiers (1 = most common, 5 = deep cut; 10/25/50/75/100 points) come from `dc_recompute_tiers`:
+
+- a deep cut is recalled by about 1 in 100 and sits in the rarest 15% of its question; if no answer is that rare, the single rarest one is the deep cut
+- the other tiers mix the recall itself with its rank in the question
+- once a question has 30 real answers, what players say overrules the raters (`dc_learn_rarity`), so an answer people keep giving stops being a deep cut
+
+Questions whose rarest answer a quarter of the room would know (planets, oceans) are retired. Answers count in any language.
 
 ## Content
 
@@ -57,7 +63,7 @@ Note: the production database was migrated through the Supabase connector, so it
 - [x] M0: schema, RLS, seed, deploy-ready app
 - [x] M1: solo daily in EN/PT/IT (in progress: playtesting)
 - [ ] M2: party mode (TV host screen, phone controllers, Supabase Realtime)
-- [ ] M3: content pipeline, admin review queue, blended rarity
+- [ ] M3: content pipeline, admin review queue
 - [ ] M4: accounts, streaks, launch
 
 
