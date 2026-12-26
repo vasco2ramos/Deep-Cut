@@ -113,19 +113,17 @@ export type SecondLook = {
 /**
  * End of a game: the referee checks the answers that weren't on the lists and
  * fixes the scores. Never fails the game: if it can't answer in time, nothing changes.
- * Off unless NEXT_PUBLIC_REFEREE is "on", because the AI Gateway needs a card on file.
+ * It is off, and says so at once, until the referee function has a Groq key.
  */
-export const REFEREE = process.env.NEXT_PUBLIC_REFEREE === "on";
-
 export async function secondLook(game: { code: string } | { play: string }, waitMs = 12000): Promise<SecondLook[]> {
-  if (!REFEREE) return [];
   try {
-    await fetch("/api/referee", {
+    const res = await fetch("/api/referee", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(game),
       signal: AbortSignal.timeout(waitMs),
     });
+    if (!res.ok) return [];
   } catch {
     /* no referee this time */
   }

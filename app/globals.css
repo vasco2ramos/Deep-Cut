@@ -74,6 +74,8 @@ body:has(.tv .stage) .backdrop i { display: none; }
 @keyframes breathe { 50% { transform: scaleY(1.04); } }
 .bobbing { animation: bobbing 2.2s ease-in-out infinite; }
 @keyframes bobbing { 50% { transform: translateY(-8px) rotate(-2deg); } }
+/* Only worth showing if the wait is a real one */
+.patient { animation: rise 0.3s ease-out 1.5s both; }
 .word { display: inline-block; margin-right: 0.28em; animation: rise 0.3s ease-out both; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 .leaf { position: absolute; width: 13px; height: 13px; border-radius: 0 75% 0 75%; }
