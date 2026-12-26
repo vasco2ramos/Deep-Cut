@@ -296,6 +296,65 @@ class Sound {
     this.tone(147, t + 0.12, 0.3, "triangle", 0.3, this.sfxBus);
   }
 
+  // ---------- the owl's show ----------
+
+  /** A drumroll that grows for `dur` seconds, with a cymbal at the end. */
+  drumroll(dur: number) {
+    const t = this.now();
+    for (let x = 0; x < dur; x += 0.045) this.noiseHit(t + x, 0.06, 0.08 + 0.3 * (x / dur) ** 2, "bandpass", 260 + (Math.round(x / 0.045) % 2) * 60, this.sfxBus);
+    for (let x = 0; x < dur; x += 0.42) this.tone(hz(38), t + x, 0.25, "triangle", 0.15 + 0.25 * (x / dur), this.sfxBus);
+  }
+
+  /** "It counts": brass and a cheering crowd. */
+  fanfare() {
+    const t = this.now();
+    [[62, 0], [62, 0.12], [62, 0.24], [69, 0.36]].forEach(([n, at]) => {
+      for (const up of [0, 4, 7]) this.tone(hz(n + up), t + at, at === 0.36 ? 0.8 : 0.1, "sawtooth", 0.09, this.sfxBus, 2600);
+    });
+    this.noiseHit(t + 0.36, 1.3, 0.22, "bandpass", 1500, this.sfxBus);
+    this.noiseHit(t + 0.36, 0.7, 0.25, "highpass", 4000, this.sfxBus);
+  }
+
+  /** "Nope": a buzzer, a long fall, a thud and the saddest trombone. */
+  trapdoor() {
+    const t = this.now();
+    for (const n of [43, 44]) this.tone(hz(n), t, 0.45, "sawtooth", 0.2, this.sfxBus, 900);
+    this.slide(900, 120, t + 0.45, 0.75, 0.25);
+    this.noiseHit(t + 1.2, 0.25, 0.4, "lowpass", 300, this.sfxBus);
+    [58, 57, 56].forEach((n, i) => this.tone(hz(n), t + 1.45 + i * 0.28, 0.26, "sawtooth", 0.14, this.sfxBus, 1100));
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxBus) return;
+    // the last note wobbles
+    const o = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain(), low = ctx.createBiquadFilter(), g = ctx.createGain();
+    const at = t + 2.29;
+    o.type = "sawtooth";
+    o.frequency.value = hz(55);
+    lfo.frequency.value = 6;
+    depth.gain.value = 7;
+    low.type = "lowpass";
+    low.frequency.value = 1000;
+    g.gain.setValueAtTime(0.14, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 1);
+    lfo.connect(depth).connect(o.frequency);
+    o.connect(low).connect(g).connect(this.sfxBus);
+    [o, lfo].forEach((x) => {
+      x.start(at);
+      x.stop(at + 1.02);
+    });
+  }
+
+  buzzer() {
+    const t = this.now();
+    for (const n of [43, 44]) this.tone(hz(n), t, 0.3, "sawtooth", 0.18, this.sfxBus, 900);
+  }
+
+  /** The host clears its throat. */
+  hoot() {
+    const t = this.now();
+    this.slide(420, 360, t, 0.18, 0.35);
+    this.slide(440, 330, t + 0.26, 0.42, 0.35);
+  }
+
   /** Whatever happened to an answer, play the matching effect. */
   outcome(outcome: string, tier?: number | null) {
     if (outcome === "scored" && tier === 5) return this.deepCut();

@@ -133,6 +133,19 @@ export async function secondLook(game: { code: string } | { play: string }, wait
   return seeSecondLook(game).catch(() => []);
 }
 
+/** One answer on the owl's show. `no_match` ones were judged and turned down. */
+export type Verdict = {
+  nickname: string;
+  input: string;
+  answer: string | null;
+  tier: number | null;
+  points: number;
+  outcome: "scored" | "duplicate" | "no_match";
+  tv: string | null;
+};
+
+export const owlShow = (code: string) => rpc<Verdict[]>("dc_owl_show", { p_code: code });
+
 /** What the referee changed, without asking it again. */
 export const seeSecondLook = (game: { code: string } | { play: string }) =>
   rpc<SecondLook[]>("dc_second_look", "code" in game ? { p_code: game.code } : { p_play: game.play, p_player: playerId() });

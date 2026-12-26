@@ -183,6 +183,10 @@ CAT_PATHS.brands = (
   </>
 );
 
+CAT_PATHS.screen = <path d="M3 10h18v10H3zM3 10l-.6-3.5L19.8 3l.7 3.6L3 10M8 5.8l2.5 3M13.5 4.6l2.5 3" />;
+CAT_PATHS.pop = <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.7l-5.4 3 1.1-6.1L3.2 9.4l6.1-.8z" />;
+CAT_PATHS.words = <path d="M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5" />;
+
 export function CategoryIcon({ category, size = 20 }: { category: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

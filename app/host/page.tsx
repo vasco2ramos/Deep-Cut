@@ -11,8 +11,9 @@ import { DeepCutMoment } from "@/components/DeepCutMoment";
 import { LegTitle, Ranks, Woods, goalOf, journey, useLeg, type Built, type Walker } from "@/components/Woods";
 import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
-import { OwlChecking, TvSecondLook, secondLookTime } from "@/components/SecondLook";
-import { getLang, hostSecret, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook } from "@/lib/client";
+import { OwlChecking } from "@/components/SecondLook";
+import { OwlShow, scoresBefore } from "@/components/OwlShow";
+import { getLang, hostSecret, owlShow, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook, type Verdict } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
@@ -389,34 +390,29 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
 
 function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state: RoomState; look: Promise<SecondLook[]>; announce: () => void; onPlayAgain: () => void }) {
   const [rows, setRows] = useState<PlayerSummary[] | null>(null);
-  const [changes, setChanges] = useState<SecondLook[] | null>(null);
+  const [verdicts, setVerdicts] = useState<Verdict[] | null>(null);
   const [podium, setPodium] = useState(false);
   const { code } = state.room;
 
   // The referee started when the last round ended, so it has usually finished by now.
   useEffect(() => {
     let on = true;
-    look.then(async (found) => {
+    look.then(async () => {
       // Without the summary there are no awards, but the podium still works from the scores.
       const plain = [...state.players]
         .sort((a, b) => b.score - a.score)
         .map((p) => ({ nickname: p.nickname, score: p.score, deep_cuts: 0, shortcuts: 0, scored: 0, duplicates: 0, misses: 0, best: null }));
-      const summary = await party.summary(code).catch(() => plain);
+      const [summary, judged] = await Promise.all([party.summary(code).catch(() => plain), owlShow(code).catch(() => [])]);
       if (!on) return;
       setRows(summary);
-      setChanges(found);
+      setVerdicts(judged);
+      if (!judged.length) setPodium(true);
     });
     return () => {
       on = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, look]);
-
-  useEffect(() => {
-    if (!changes) return;
-    const id = setTimeout(() => setPodium(true), changes.length ? secondLookTime(changes.length) * 1000 : 0);
-    return () => clearTimeout(id);
-  }, [changes]);
 
   useEffect(() => {
     if (!podium) return;
@@ -428,13 +424,14 @@ function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state:
   }, [podium, announce]);
 
   const cast = castOf(state.players);
-  if (!rows || !changes) return <OwlChecking t={t} />;
+  const before = useMemo(() => scoresBefore(rows ?? [], verdicts ?? []), [rows, verdicts]);
+  if (!rows || !verdicts) return <OwlChecking t={t} />;
   return (
     <AnimatePresence mode="wait">
       {podium ? (
         <motion.div key="podium" {...fade}><TvFinale t={t} rows={rows} cast={cast} onPlayAgain={onPlayAgain} /></motion.div>
       ) : (
-        changes.length > 0 && <motion.div key="look" {...fade}><TvSecondLook t={t} rows={changes} cast={cast} /></motion.div>
+        <motion.div key="show" exit={{ opacity: 0 }}><OwlShow rows={verdicts} before={before} cast={cast} lang={state.room.lang} onDone={() => setPodium(true)} /></motion.div>
       )}
     </AnimatePresence>
   );
