@@ -40,13 +40,9 @@ Questions whose rarest answer a quarter of the room would know (planets, oceans)
 
 ## Content
 
-`content/build_countries_seed.py` turns the [world-countries](https://github.com/mledoze/countries) dataset (ODbL) into `supabase/migrations/20261220000003_countries_seed.sql`. `dc_build_country_prompts()` builds 22 geography prompts from it in all three languages; add more in `prompt_defs` and re-run it.
+The questions and answers live only in the production database (`prompt_defs`, `list_items`, `countries`, `answer_recall`, `answer_reviews`), never in this repository. The migrations here hold structure and code. `supabase/tests/sample_questions.sql` has a handful of questions for tests and local games.
 
-```bash
-pip install wordfreq
-npm pack world-countries && tar xzf world-countries-*.tgz
-python3 content/build_countries_seed.py package/countries.json
-```
+To add questions, insert into `list_categories`, `prompt_defs`, `list_items` and `answer_recall`, then run `dc_build_country_prompts()` and `dc_build_list_prompts()`.
 
 ## Tests
 
@@ -55,7 +51,7 @@ python3 content/build_countries_seed.py package/countries.json
 - On every push and pull request, GitHub Actions starts a fresh local Supabase, applies all migrations and runs the suite, plus typecheck and build.
 - Nightly (and on demand) it runs the same suite against production if the `SUPABASE_DB_URL` repository secret is set.
 
-Run it yourself: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/game_test.sql`
+Run it yourself: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/game_test.sql`. On an empty database, load `sample_questions.sql` first.
 
 Note: the production database was migrated through the Supabase connector, so its migration history names don't match these filenames one to one. The schema matches; don't run `supabase db push` against production without reconciling first.
 
@@ -63,9 +59,6 @@ Note: the production database was migrated through the Supabase connector, so it
 
 - 289 live questions in 21 categories. The six newest are history, books, home, games, life and travel.
 - Every round draws a category first and then one of its questions, so small categories come up as often as big ones.
-- The answers to the 49 questions of 28 December 2026 are only in the production database, not in this repository.
-- Hand-written EN/PT/IT lists live in `content/lists_data.py` and `content/lists_brands.py`; `content/build_extra_seed.py` turns them into a JSON payload with
-  wordfreq familiarity and warns about clashing names. `public.dc_import_lists(jsonb)` upserts a payload and rebuilds prompts.
 - Rounds avoid repeats for everyone at the table and never use the same category twice in a row.
 
 ## Look and feel

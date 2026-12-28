@@ -35,8 +35,8 @@ jobs:
           version: latest
       - name: Start Postgres and apply all migrations
         run: supabase db start
-      - name: Run test suite
-        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/game_test.sql
+      - name: Run test suite on the sample questions
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/sample_questions.sql -f supabase/tests/game_test.sql
 
   prod:
     name: Test suite against production (rolled back)
