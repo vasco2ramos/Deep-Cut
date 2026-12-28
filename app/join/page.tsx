@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AnswerForm } from "@/components/AnswerForm";
@@ -9,24 +8,17 @@ import { Confetti, CountUp, RarityMeter, TimerRing, tierColor } from "@/componen
 import { RouteSign } from "@/components/icons";
 import { LogoMark } from "@/components/Logo";
 import { SecondLookPanel } from "@/components/SecondLook";
-import { getLang, party, seeSecondLook, setLang as saveLang, type PlayerSummary, type SecondLook } from "@/lib/client";
+import { Swap } from "@/components/Stage";
+import { party, seeSecondLook, type PlayerSummary, type SecondLook } from "@/lib/client";
+import { getLang, setLang as saveLang, store } from "@/lib/local";
 import { CRITTERS, CRITTER_NAMES, Critter } from "@/components/Critters";
 import { PhoneFinale } from "@/components/Finale";
 import { PLAYER_COLORS, castOf, type Cast } from "@/lib/cast";
-import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
+import { LANGS, LANG_LABELS, T, type Dict, type Lang } from "@/lib/i18n";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
 
-type Dict = (typeof T)[Lang];
-
-function remember(key: string, value?: string) {
-  try {
-    if (value !== undefined) localStorage.setItem(key, value);
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return value ?? "";
-  }
-}
+const remember = (key: string, value?: string) => store(key, value) ?? "";
 
 export default function JoinPage() {
   return (
@@ -80,7 +72,7 @@ function Join() {
   }} />;
 
   return (
-    <motion.form onSubmit={join} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <form className="rise" onSubmit={join} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="row">
         <Link href="/" className="muted small">← {t.home}</Link>
       </div>
@@ -106,11 +98,11 @@ function Join() {
           <button type="button" key={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{LANG_LABELS[l]}</button>
         ))}
       </div>
-      <motion.button whileTap={{ scale: 0.96 }} type="submit" disabled={busy || code.length !== 4 || !name.trim()}>
+      <button type="submit" disabled={busy || code.length !== 4 || !name.trim()}>
         {t.join}
-      </motion.button>
-      {err && <p className="small" style={{ color: "var(--bad)" }}>{err}</p>}
-    </motion.form>
+      </button>
+      {err && <p className="panel rise" role="alert" style={{ color: "var(--bad)", padding: "12px 16px" }}>{err}</p>}
+    </form>
   );
 }
 
@@ -201,14 +193,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
           {name} · <CountUp value={me?.score ?? 0} />
         </strong>
       </div>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={view}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          style={{ display: "flex", flexDirection: "column", gap: 16 }}
-        >
+      <Swap id={view} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {view === "lobby" && (
             <>
               <Waiting t={t} avatar={avatar} />
@@ -228,8 +213,7 @@ function Controller({ code, lang, name, onLeave }: { code: string; lang: Lang; n
           )}
           {view.startsWith("result") && r && <MyResult t={t} r={r} />}
           {view === "final" && me && <FinalView t={t} lang={lang} code={state.room.code} me={me.nickname} cast={cast} />}
-        </motion.div>
-      </AnimatePresence>
+      </Swap>
       {!view.startsWith("answer") && (
         <button className="quiet" onClick={leave}>{t.leave}</button>
       )}
@@ -247,11 +231,10 @@ function AnimalPicker({ t, lang, players, onPick }: { t: Dict; lang: Lang; playe
           const owner = players.find((p) => p.critter === i);
           const taken = !!owner && !owner.me;
           return (
-            <motion.button
+            <button
               key={kind}
               type="button"
               className="ghost"
-              whileTap={{ scale: 0.9 }}
               disabled={taken}
               aria-pressed={!!owner?.me}
               aria-label={CRITTER_NAMES[lang][kind]}
@@ -259,7 +242,7 @@ function AnimalPicker({ t, lang, players, onPick }: { t: Dict; lang: Lang; playe
               style={{ padding: "8px 4px", display: "grid", placeItems: "center", borderColor: owner?.me ? PLAYER_COLORS[i] : undefined, borderWidth: owner?.me ? 3 : undefined, opacity: taken ? 0.25 : 1 }}
             >
               <Critter kind={kind} color={PLAYER_COLORS[i]} size={56} />
-            </motion.button>
+            </button>
           );
         })}
       </div>
@@ -272,7 +255,7 @@ function FinalView({ t, lang, code, me, cast }: { t: Dict; lang: Lang; code: str
   const [look, setLook] = useState<SecondLook[]>([]);
   useEffect(() => {
     party.summary(code).then(setRows).catch(() => setRows([]));
-    seeSecondLook({ code }).then((l) => setLook(l.filter((r) => r.nickname === me))).catch(() => {});
+    seeSecondLook(code).then((l) => setLook(l.filter((r) => r.nickname === me))).catch(() => {});
   }, [code, me]);
   if (!rows) return <p className="muted">{t.loading}</p>;
   return (
@@ -311,14 +294,8 @@ function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>
         <RouteSign outcome={(me?.outcome ?? "empty") as "scored"} tier={me?.outcome === "scored" ? tier : null} size={84} />
       </div>
       <RarityMeter tier={tier} names={t.tiers} onDone={() => setDone(true)} compact />
-      <AnimatePresence>
         {done && (
-          <motion.div
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 300, damping: 15 }}
-            style={{ textAlign: "center" }}
-          >
+          <div className="pop" style={{ textAlign: "center" }}>
             <div className="points" style={{ color: me?.points ? tierColor(tier) : "var(--muted)" }}>
               +<CountUp value={me?.points ?? 0} duration={0.5} />
             </div>
@@ -334,9 +311,8 @@ function MyResult({ t, r }: { t: Dict; r: NonNullable<ReturnType<typeof useRoom>
                       : t.noMatch}
             </p>
             <p className="muted small" style={{ marginTop: 8 }}>{t.lookAtTv}</p>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }

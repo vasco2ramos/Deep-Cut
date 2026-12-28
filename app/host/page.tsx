@@ -1,7 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import QRCode from "qrcode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Confetti, CountUp, TimerRing, WordReveal, tierColor } from "@/components/anim";
@@ -14,14 +12,14 @@ import { TvFinale } from "@/components/Finale";
 import { OwlChecking } from "@/components/SecondLook";
 import { OwlShow, scoresBefore } from "@/components/OwlShow";
 import { Race, race } from "@/components/Race";
-import { getLang, hostSecret, owlShow, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook, type Verdict } from "@/lib/client";
-import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
+import { Swap, useFlip } from "@/components/Stage";
+import { hostSecret, owlShow, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook, type Verdict } from "@/lib/client";
+import { LANGS, LANG_LABELS, T, type Dict, type Lang } from "@/lib/i18n";
+import { getLang } from "@/lib/local";
 import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
 import { SoundToggle } from "@/components/SoundToggle";
-
-type Dict = (typeof T)[Lang];
 
 export default function HostPage() {
   return (
@@ -132,7 +130,7 @@ function HostRoom({ code }: { code: string }) {
   // The referee starts as soon as the last round is in, while the TV plays it out.
   const look = useRef<Promise<SecondLook[]> | null>(null);
   const over = state?.room.status === "finished";
-  if (over && !look.current) look.current = secondLook({ code }, 25000);
+  if (over && !look.current) look.current = secondLook(code, 25000);
   if (state && !over) look.current = null;
 
   const stage = !state ? "off" : !round ? "lobby" : round.revealed ? "reveal" : "round";
@@ -152,6 +150,7 @@ function HostRoom({ code }: { code: string }) {
   const lastRound = !!round && round.n >= state.room.rounds_total;
   // The last reveal finishes the room on the server; play out that round first.
   const showFinale = finished && (!round?.revealed || finaleReady);
+  const screen = showFinale ? "finale" : !round ? "lobby" : live ? `live-${round.id}` : `rev-${round.id}`;
 
   return (
     <div className="tv" style={tvScale}>
@@ -167,39 +166,22 @@ function HostRoom({ code }: { code: string }) {
         </div>
       </header>
 
-      <AnimatePresence mode="wait">
-        {!round && (
-          <motion.div key="lobby" {...fade}>
-            <Lobby t={t} state={state} onStart={start} onKick={kick} />
-          </motion.div>
+      <Swap id={screen}>
+        {showFinale ? (
+          <HostFinale t={t} state={state} look={look.current ?? NO_LOOK} announce={announceFinale} onPlayAgain={rematch} />
+        ) : !round ? (
+          <Lobby t={t} state={state} onStart={start} onKick={kick} />
+        ) : live ? (
+          <LiveRound t={t} state={state} deadline={deadline} onKick={kick} onEnd={endRound} />
+        ) : (
+          <Reveal t={t} state={state} last={lastRound} onNext={lastRound ? showTheFinale : start} />
         )}
-        {live && (
-          <motion.div key={`live-${round.id}`} {...fade}>
-            <LiveRound t={t} state={state} deadline={deadline} onKick={kick} onEnd={endRound} />
-          </motion.div>
-        )}
-        {round?.revealed && !showFinale && (
-          <motion.div key={`rev-${round.id}`} {...fade}>
-            <Reveal t={t} state={state} last={lastRound} onNext={lastRound ? showTheFinale : start} />
-          </motion.div>
-        )}
-        {showFinale && (
-          <motion.div key="finale" {...fade}>
-            <HostFinale t={t} state={state} look={look.current ?? NO_LOOK} announce={announceFinale} onPlayAgain={rematch} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Swap>
     </div>
   );
 }
 
 const NO_LOOK = Promise.resolve<SecondLook[]>([]);
-
-const fade = {
-  initial: { opacity: 0, y: 30 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.45 } },
-  exit: { opacity: 0, y: -20, transition: { duration: 0.25 } },
-};
 
 /** Travellers from room state. Km before this round = score minus what the round gave. */
 function walkersOf(state: RoomState, revealed: boolean): Walker[] {
@@ -270,9 +252,10 @@ function useTvScale() {
 function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onStart: () => void; onKick: (nickname: string) => void }) {
   const [qr, setQr] = useState("");
   const cast = castOf(state.players);
+  const crowd = useFlip<HTMLDivElement>();
   const url = typeof window !== "undefined" ? `${location.origin}/join?code=${state.room.code}` : "";
   useEffect(() => {
-    if (url) QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#14110f", light: "#fffaf0" } }).then(setQr);
+    if (url) import("qrcode").then((q) => q.default.toString(url, { type: "svg", margin: 1, color: { dark: "#14110f", light: "#fffaf0" } })).then(setQr).catch(() => {});
   }, [url]);
 
   return (
@@ -283,9 +266,7 @@ function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onSta
         <span className="muted">{url.replace(/^https?:\/\//, "").replace(/\?.*/, "")}</span>
         <div className="big-code">
           {state.room.code.split("").map((c, i) => (
-            <motion.span key={i} initial={{ rotateX: 90 }} animate={{ rotateX: 0 }} transition={{ delay: 0.2 + i * 0.1 }}>
-              {c}
-            </motion.span>
+            <span key={i} className="flip" style={{ animationDelay: `${0.2 + i * 0.1}s` }}>{c}</span>
           ))}
         </div>
       </div>
@@ -293,31 +274,26 @@ function Lobby({ t, state, onStart, onKick }: { t: Dict; state: RoomState; onSta
         <span className="muted" style={{ fontSize: 22 }}>
           {state.players.length ? `${state.players.length} / 12` : t.waitingPlayers}
         </span>
-        <div className="tv-crowd">
-          <AnimatePresence>
+        <div className="tv-crowd" ref={crowd}>
             {state.players.map((p, i) => (
-              <motion.div
+              <div
                 key={p.nickname}
-                layout
-                initial={{ x: -60, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 380, damping: 15 }}
-                exit={{ scale: 0, opacity: 0 }}
+                data-flip={p.nickname}
+                className="slide"
                 style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
               >
                 <Kick t={t} name={p.nickname} onKick={onKick} style={{ position: "absolute", top: 0, right: 8 }} />
                 <div className="breathe" style={{ animationDuration: `${1.7 + (i % 4) * 0.2}s` }}>
                   {/* a new pick pops in */}
-                  <motion.div key={p.critter} initial={{ scale: 0.3, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 15 }}>
+                  <div key={p.critter} className="pop">
                     <Critter {...critterProps(cast.get(p.nickname)!)} size={104} />
-                  </motion.div>
+                  </div>
                 </div>
                 <span className="display" style={{ fontSize: 21, fontWeight: 600 }}>
                   {p.nickname} <span className="muted small">{p.lang.toUpperCase()}</span>
                 </span>
-              </motion.div>
+              </div>
             ))}
-          </AnimatePresence>
         </div>
         <button onClick={onStart} disabled={!state.players.length} style={{ fontSize: 24, padding: 22 }}>
           {t.startGame}
@@ -342,6 +318,7 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
   const r = state.round!;
   const cast = castOf(state.players);
   const crowd = state.players.length > 6;
+  const walkers = walkersOf(state, false);
   useEffect(() => {
     let last = 0;
     const id = setInterval(() => {
@@ -359,17 +336,14 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
         {state.players.map((p) => (
-          <motion.span
+          <span
             key={p.nickname}
-            className="chip"
-            initial={false}
-            animate={p.answered ? { backgroundColor: "#8cc46a", color: "#1d3312", y: [0, -6, 0] } : { backgroundColor: "#fffaf0", color: "#2b2118", y: 0 }}
-            transition={{ duration: 0.35 }}
+            className={p.answered ? "chip in" : "chip"}
             style={{ paddingLeft: 10, fontSize: crowd ? 28 : 22 }}
           >
             <Critter {...critterProps(cast.get(p.nickname)!)} size={crowd ? 76 : 48} />
             {p.nickname}{p.answered ? " ✓" : <Kick t={t} name={p.nickname} onKick={onKick} />}
-          </motion.span>
+          </span>
         ))}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
@@ -381,7 +355,7 @@ function LiveRound({ t, state, deadline, onKick, onEnd }: { t: Dict; state: Room
       {/* With more players the names above need the room */}
       {!crowd && (
         <div className="woods" style={{ width: "100%", maxWidth: 950 }}>
-          <Woods all={walkersOf(state, false)} goal={goalOf(walkersOf(state, false), state.room.rounds_total)} past={builtBefore(state.room.code, r.n)} labels={{ start: t.startLabel, finish: t.finish }} />
+          <Woods all={walkers} goal={goalOf(walkers, state.room.rounds_total)} past={builtBefore(state.room.code, r.n)} labels={{ start: t.startLabel, finish: t.finish }} />
         </div>
       )}
     </div>
@@ -428,17 +402,15 @@ function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state:
   const built = builtBefore(code, rounds + 1);
   const toPodium = () => setPodium(true);
   return (
-    <AnimatePresence mode="wait">
+    <Swap id={podium ? "podium" : "way there"}>
       {podium ? (
-        <motion.div key="podium" {...fade}><TvFinale t={t} rows={rows} cast={cast} onPlayAgain={onPlayAgain} /></motion.div>
+        <TvFinale t={t} rows={rows} cast={cast} onPlayAgain={onPlayAgain} />
       ) : verdicts.length ? (
-        <motion.div key="show" exit={{ opacity: 0 }}>
           <OwlShow t={t} rows={verdicts} before={scoresBefore(rows, verdicts)} final={new Map(rows.map((r) => [r.nickname, r.score]))} cast={cast} lang={state.room.lang} built={built} rounds={rounds} onDone={toPodium} />
-        </motion.div>
       ) : (
-        <motion.div key="home" {...fade}><Homecoming t={t} rows={rows} cast={cast} built={built} rounds={rounds} onDone={toPodium} /></motion.div>
+        <Homecoming t={t} rows={rows} cast={cast} built={built} rounds={rounds} onDone={toPodium} />
       )}
-    </AnimatePresence>
+    </Swap>
   );
 }
 
@@ -499,10 +471,13 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
     return () => clearTimeout(id);
   }, [moment]);
 
-  const walkers = walkersOf(state, true);
-  const goal = goalOf(walkers, state.room.rounds_total);
-  const past = useMemo(() => builtBefore(state.room.code, state.round!.n), [state.room.code, state.round]);
-  const trip = journey(walkers, goal, past, false);
+  // Worked out once per round, not for every card that comes in.
+  const { walkers, goal, past, trip } = useMemo(() => {
+    const walkers = walkersOf(state, true);
+    const goal = goalOf(walkers, state.room.rounds_total);
+    const past = builtBefore(state.room.code, state.round!.n);
+    return { walkers, goal, past, trip: journey(walkers, goal, past, false) };
+  }, [state]);
   const { leg, arrived, done } = useLeg(trip, stage === "woods");
   useEffect(() => {
     if (stage === "woods") rememberBuilt(state.room.code, state.round!.n, trip.built.slice(past.length));
@@ -524,9 +499,9 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
             ))}
           </div>
           {shown >= rows.length && state.round!.deep_cut_example && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="muted" style={{ textAlign: "center", fontSize: 22 }}>
+            <p className="muted fade" style={{ animationDelay: "0.6s", textAlign: "center", fontSize: 22 }}>
               {t.nobodySaid(state.round!.deep_cut_example)}
-            </motion.p>
+            </p>
           )}
         </>
       ) : (
@@ -585,12 +560,10 @@ function RevealCard({ t, row, isBest }: { t: Dict; row: RevealRow; isBest: boole
   const miss = row.outcome !== "scored" && !dup;
   const deep = row.outcome === "scored" && row.tier === 5;
   return (
-    <motion.div
-      className="reveal-card"
-      initial={{ opacity: 0, x: -60, scale: 0.9 }}
-      animate={{ opacity: 1, x: dup ? [0, -10, 10, -6, 6, 0] : 0, scale: isBest ? 1.04 : 1 }}
-      transition={{ duration: dup ? 0.5 : 0.4 }}
+    <div
+      className={`reveal-card ${dup ? "shake" : "slide"}`}
       style={{
+        scale: isBest ? "1.04" : undefined,
         borderColor: row.tier && !dup ? tierColor(row.tier) : "var(--line)",
         background: deep ? "#fdeee9" : undefined,
         boxShadow: deep ? "0 0 0 4px rgba(210,60,47,0.22), var(--shadow)" : undefined,
@@ -602,20 +575,13 @@ function RevealCard({ t, row, isBest }: { t: Dict; row: RevealRow; isBest: boole
         {row.matched ?? (row.input || "—")}
       </span>
       {dup && (
-        <motion.span
-          className="stamp"
-          initial={{ scale: 2.5, opacity: 0, rotate: -20 }}
-          animate={{ scale: 1, opacity: 1, rotate: -8 }}
-          transition={{ delay: 0.25, type: "spring", stiffness: 300, damping: 12 }}
-        >
-          {t.outcomeTitle.duplicate}
-        </motion.span>
+        <span className="stamp">{t.outcomeTitle.duplicate}</span>
       )}
       {row.tier && !dup && <span className={`tier tier-${row.tier}`} style={{ fontSize: 16 }}>{t.tiers[row.tier - 1]}</span>}
       {miss && <span className="muted" style={{ fontSize: 16 }}>{t.outcomeTitle[row.outcome as keyof Dict["outcomeTitle"]]}</span>}
       <span style={{ width: 140, textAlign: "right", fontSize: 30, fontWeight: 800, color: row.points ? tierColor(row.tier) : "var(--muted)" }}>
         +<CountUp value={row.points} duration={0.5} /> km
       </span>
-    </motion.div>
+    </div>
   );
 }

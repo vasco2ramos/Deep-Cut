@@ -1,13 +1,10 @@
 "use client";
 
-import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fx } from "@/components/Stage";
 import { TIER_POINTS } from "@/lib/i18n";
 
 const TIER_COLORS = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
-// Plain values, because colours can only be animated between real colours, not CSS variables.
-const RAW_TIERS = ["#a08f78", "#6c9a4a", "#2f7f8a", "#7b4fa0", "#d23c2f"];
 export const tierColor = (tier: number | null | undefined) => (tier ? TIER_COLORS[tier - 1] : "var(--line)");
 
 /** Number that counts up from its previous value, about 20 steps a second: enough for the eye, light on a TV. */
@@ -123,14 +120,12 @@ export function RarityMeter({
         const on = n <= lit;
         const landed = n === target && lit >= target;
         return (
-          <motion.div
+          <div
             key={name}
-            animate={{
-              backgroundColor: on ? RAW_TIERS[idx] : "#f3e9d2",
-              scale: landed ? [1, 1.06, 1] : 1,
-            }}
-            transition={{ duration: landed ? 0.4 : 0.18 }}
+            className={landed ? "thump" : undefined}
             style={{
+              background: on ? TIER_COLORS[idx] : "#f3e9d2",
+              transition: "background-color 0.18s",
               height: h,
               borderRadius: 8,
               border: "1px solid var(--line)",
@@ -145,40 +140,9 @@ export function RarityMeter({
           >
             <span>{name}</span>
             <span style={{ opacity: on ? 1 : 0.5 }}>{TIER_POINTS[idx]}</span>
-          </motion.div>
+          </div>
         );
       })}
-    </div>
-  );
-}
-
-/** How many accepted answers sit in each tier, with the player's tier highlighted. */
-export function TierBars({ counts, tier, caption }: { counts: number[]; tier: number | null; caption?: string }) {
-  const max = Math.max(1, ...counts);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 72 }}>
-        {counts.map((n, i) => (
-          <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-            <motion.div
-              initial={{ height: 0 }}
-              animate={{ height: (n / max) * 44 + 4 }}
-              transition={{ delay: 0.1 + i * 0.07, duration: 0.5, ease: "easeOut" }}
-              style={{
-                width: "100%",
-                borderRadius: 4,
-                background: tierColor(i + 1),
-                opacity: tier === i + 1 ? 1 : 0.35,
-                outline: tier === i + 1 ? "2px solid var(--text)" : "none",
-              }}
-            />
-            <span style={{ fontSize: 11, fontWeight: 800, color: tier === i + 1 ? tierColor(i + 1) : "var(--muted)" }}>
-              {TIER_POINTS[i]}
-            </span>
-          </div>
-        ))}
-      </div>
-      {caption && <p className="small muted">{caption}</p>}
     </div>
   );
 }

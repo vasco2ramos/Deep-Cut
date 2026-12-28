@@ -257,45 +257,6 @@ export function CritterG({ kind, color, scale = 1, shadow = true }: { kind: Crit
   );
 }
 
-/** The solo traveller: a small figure in a red hood with a basket. */
-export function RedHoodG({ scale = 1 }: { scale?: number }) {
-  return (
-    <g transform={`scale(${scale})`} stroke={INK} strokeWidth={sw} strokeLinejoin="round">
-      <ellipse cx={0} cy={28} rx={18} ry={3.5} fill="#000" opacity={0.12} stroke="none" />
-      <line x1={-5} y1={18} x2={-6} y2={27} strokeLinecap="round" />
-      <line x1={5} y1={18} x2={6} y2={27} strokeLinecap="round" />
-      <path d="M-14 22 Q-16 -2 0 -8 Q16 -2 14 22 Z" fill="#d23c2f" />
-      <path d="M-12 -14 Q-14 -32 0 -32 Q14 -32 12 -14 Q14 0 18 8 L12 6 Q6 -4 0 -4 Q-6 -4 -12 6 L-18 8 Q-14 0 -12 -14 Z" fill="#d23c2f" />
-      <circle cx={2} cy={-16} r={8} fill="#f6d2b0" />
-      <Eye x={5} y={-17} r={1.8} />
-      <circle cx={8} cy={-12} r={2} fill="#f19b8a" stroke="none" />
-      <path d="M10 6 h14 l-2 10 h-10 Z" fill="#c89a5c" />
-      <path d="M12 6 Q17 -2 22 6" fill="none" />
-      <circle cx={14} cy={4} r={2.2} fill="#e5484d" stroke={INK} strokeWidth={1.4} />
-      <circle cx={19} cy={4} r={2.2} fill="#e5484d" stroke={INK} strokeWidth={1.4} />
-    </g>
-  );
-}
-
-export function LeafBurstG({ n = 8, r = 40 }: { n?: number; r?: number }) {
-  const colors = ["#d23c2f", "#e8742c", "#f3a531", "#6c9a4a", "#2f5d3a"];
-  return (
-    <g>
-      {Array.from({ length: n }, (_, i) => {
-        const a = (i / n) * Math.PI * 2;
-        return (
-          <path
-            key={i}
-            d="M0 -6 Q6 0 0 6 Q-6 0 0 -6 Z"
-            fill={colors[i % colors.length]}
-            transform={`translate(${Math.cos(a) * r} ${Math.sin(a) * r}) rotate(${(a * 180) / Math.PI})`}
-          />
-        );
-      })}
-    </g>
-  );
-}
-
 /** Winner's crown, drawn so it looks the same on every TV. */
 export function Crown({ size = 64 }: { size?: number }) {
   return (

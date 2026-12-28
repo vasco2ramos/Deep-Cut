@@ -1,81 +1,19 @@
 "use client";
 
-import { RealtimeClient } from "@supabase/realtime-js";
-import { isLang, type Lang } from "./i18n";
+import type { Lang } from "./i18n";
+import { playerId, store } from "./local";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-// Only the realtime part of Supabase, and plain requests for the rest: a third less to download and start.
-export const realtime = new RealtimeClient(`${URL.replace(/^http/, "ws")}/realtime/v1`, { params: { apikey: KEY }, accessToken: async () => KEY });
+export type Outcome = "scored" | "no_match" | "late" | "empty" | "duplicate";
 
-function store(key: string, value?: string): string | null {
-  try {
-    if (value !== undefined) localStorage.setItem(key, value);
-    return localStorage.getItem(key);
-  } catch {
-    return value ?? null;
-  }
-}
-
-// Guest identity: a random id kept in this browser.
-export function playerId(): string {
-  const existing = store("dc.player");
-  if (existing) return existing;
-  return store("dc.player", crypto.randomUUID())!;
-}
-
-export function getLang(): Lang {
-  const saved = store("dc.lang");
-  if (isLang(saved)) return saved;
-  const nav = typeof navigator !== "undefined" ? navigator.language.slice(0, 2) : "en";
-  return isLang(nav) ? nav : "en";
-}
-
-export function setLang(lang: Lang) {
-  store("dc.lang", lang);
-}
-
-export type Result = {
-  idx: number;
-  prompt: string;
-  category?: string;
-  input: string;
-  matched: string | null;
-  tier: number | null;
-  points: number;
-  outcome: "scored" | "no_match" | "late" | "empty" | "duplicate";
-};
-
-export type PlayState = {
-  play_id: string;
-  kind?: "daily" | "random";
-  day: string;
-  lang: Lang;
-  total: number;
-  score: number;
-  next_idx: number | null;
-  results: Result[];
-};
-
-export type OpenedPrompt = { idx: number; prompt: string; category?: string; timer_s: number; seconds_left: number };
-
-export type SubmitResult = {
-  idx: number;
-  outcome: Result["outcome"];
-  matched: string | null;
-  tier: number | null;
-  points: number;
-  deep_cut_example: string | null;
-  context: { tier_counts: number[]; total_answers: number; pick_share: number | null };
-  state: PlayState;
-};
-
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+async function rpc<T>(fn: string, args: Record<string, unknown>, waitMs = 20000): Promise<T> {
   const res = await fetch(`${URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },
     body: JSON.stringify(args),
+    signal: AbortSignal.timeout(waitMs),
   });
   const text = await res.text();
   if (res.ok) return (text ? JSON.parse(text) : null) as T;
@@ -87,18 +25,6 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   }
   throw new Error(message);
 }
-
-export const api = {
-  startDaily: (lang: Lang) => rpc<PlayState>("dc_start_daily", { p_player: playerId(), p_lang: lang }),
-  startRandom: (lang: Lang, category: string | null) =>
-    rpc<PlayState>("dc_start_random", { p_player: playerId(), p_lang: lang, p_category: category }),
-  getPlay: (play: string) => rpc<PlayState>("dc_get_play", { p_play: play, p_player: playerId() }),
-  categories: () => rpc<{ category: string; prompts: number }[]>("dc_categories", {}),
-  openPrompt: (play: string, idx: number) =>
-    rpc<OpenedPrompt>("dc_open_prompt", { p_play: play, p_player: playerId(), p_idx: idx }),
-  submit: (play: string, idx: number, text: string) =>
-    rpc<SubmitResult>("dc_submit", { p_play: play, p_player: playerId(), p_idx: idx, p_text: text }),
-};
 
 /** An answer the referee accepted after the game. */
 export type SecondLook = {
@@ -118,19 +44,19 @@ export type SecondLook = {
  * fixes the scores. Never fails the game: if it can't answer in time, nothing changes.
  * It is off, and says so at once, until the referee function has a Groq key.
  */
-export async function secondLook(game: { code: string } | { play: string }, waitMs = 12000): Promise<SecondLook[]> {
+export async function secondLook(code: string, waitMs: number): Promise<SecondLook[]> {
   try {
     const res = await fetch("/api/referee", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(game),
+      body: JSON.stringify({ code }),
       signal: AbortSignal.timeout(waitMs),
     });
     if (!res.ok) return [];
   } catch {
     /* no referee this time */
   }
-  return seeSecondLook(game).catch(() => []);
+  return seeSecondLook(code).catch(() => []);
 }
 
 /** One answer on the owl's show. `no_match` ones were judged and turned down. */
@@ -147,8 +73,7 @@ export type Verdict = {
 export const owlShow = (code: string) => rpc<Verdict[]>("dc_owl_show", { p_code: code });
 
 /** What the referee changed, without asking it again. */
-export const seeSecondLook = (game: { code: string } | { play: string }) =>
-  rpc<SecondLook[]>("dc_second_look", "code" in game ? { p_code: game.code } : { p_play: game.play, p_player: playerId() });
+export const seeSecondLook = (code: string) => rpc<SecondLook[]>("dc_second_look", { p_code: code });
 
 // ---------- Party mode ----------
 
@@ -158,7 +83,7 @@ export type RevealRow = {
   matched: string | null;
   tier: number | null;
   points: number;
-  outcome: Result["outcome"];
+  outcome: Outcome;
 };
 
 export type RoomState = {
@@ -174,7 +99,7 @@ export type RoomState = {
     answered: number;
     reveal?: RevealRow[];
     deep_cut_example?: string | null;
-    me?: { answered: boolean; input?: string; matched?: string | null; tier?: number | null; points?: number; outcome?: Result["outcome"] };
+    me?: { answered: boolean; input?: string; matched?: string | null; tier?: number | null; points?: number; outcome?: Outcome };
   };
 };
 
@@ -184,7 +109,7 @@ export const party = {
   join: (code: string, nickname: string, lang: Lang) =>
     rpc<RoomState>("dc_room_join", { p_code: code, p_player: playerId(), p_nickname: nickname, p_lang: lang }),
   state: (code: string, asPlayer: boolean) =>
-    rpc<RoomState>("dc_room_state", { p_code: code, p_player: asPlayer ? playerId() : null }),
+    rpc<RoomState>("dc_room_state", { p_code: code, p_player: asPlayer ? playerId() : null }, 8000),
   startRound: (code: string, secret: string) => rpc<RoomState>("dc_room_start_round", { p_code: code, p_secret: secret }),
   submit: (code: string, text: string) =>
     rpc<RoomState>("dc_room_submit", { p_code: code, p_player: playerId(), p_text: text }),

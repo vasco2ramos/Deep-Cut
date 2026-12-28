@@ -1,7 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
-
 type Outcome = "scored" | "no_match" | "late" | "empty" | "duplicate";
 
 const TIER_FILL = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
@@ -95,102 +93,14 @@ export function RouteSign({ outcome, tier, size = 56, animate = true }: { outcom
   })();
 
   return (
-    <motion.svg
+    <svg
       width={s}
       height={s}
       viewBox="0 0 64 64"
       aria-hidden
-      initial={animate ? { scale: 0, rotate: -20 } : false}
-      animate={animate ? { scale: 1, rotate: 0 } : undefined}
-      transition={{ type: "spring", stiffness: 380, damping: 14 }}
+      className={animate ? "pop" : undefined}
     >
       {sign}
-    </motion.svg>
-  );
-}
-
-const CAT_PATHS: Record<string, React.ReactNode> = {
-  geography: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
-    </>
-  ),
-  capitals: <path d="M4 21V10l4-3 4 3V5l4-2 4 2v16M4 21h16M8 14h0M16 9h0M16 13h0M16 17h0" />,
-  elements: <path d="M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10" />,
-  planets: (
-    <>
-      <circle cx="12" cy="12" r="5" />
-      <path d="M3.5 15.5c-1.5 2.5 6 1 11-2s7.5-7 6-9c-1-1.2-3.7-.6-6.5.7" />
-    </>
-  ),
-  zodiac: <path d="M12 3l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6L3.4 9.3l6-.8z" />,
-  greek: <path d="M5 20h4v-2a7 7 0 1 1 6 0v2h4" />,
-  languages: (
-    <>
-      <path d="M4 5h10v8H9l-3 3v-3H4z" />
-      <path d="M14 9h6v8h-2v3l-3-3h-3v-2" />
-    </>
-  ),
-  olympic_sports: (
-    <>
-      <circle cx="7" cy="10" r="3.5" /><circle cx="12" cy="10" r="3.5" /><circle cx="17" cy="10" r="3.5" />
-      <circle cx="9.5" cy="14" r="3.5" /><circle cx="14.5" cy="14" r="3.5" />
-    </>
-  ),
-};
-
-CAT_PATHS.places = <path d="M3 20l6-10 4 6 3-4 5 8zM15 6a2 2 0 1 0 0.01 0" />;
-CAT_PATHS.nature = (
-  <>
-    <path d="M12 3l6 9h-3l4 6H5l4-6H6z" />
-    <path d="M12 18v3" />
-  </>
-);
-CAT_PATHS.food = (
-  <>
-    <path d="M12 7c-4-3-9 0-8 6 1 5 5 8 8 6 3 2 7-1 8-6 1-6-4-9-8-6z" />
-    <path d="M12 7c0-2 1-4 3-4" />
-  </>
-);
-CAT_PATHS.arts = (
-  <>
-    <path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-1-2 0-3 2-3h2a3.5 3.5 0 0 0 3.5-3.5C21 7 17 3 12 3z" />
-    <circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" />
-  </>
-);
-CAT_PATHS.myth = <path d="M13 2L4 14h7l-1 8 9-12h-7z" />;
-CAT_PATHS.science = (
-  <>
-    <circle cx="12" cy="12" r="1.5" />
-    <ellipse cx="12" cy="12" rx="9" ry="3.5" />
-    <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(60 12 12)" />
-    <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(120 12 12)" />
-  </>
-);
-CAT_PATHS.sport = (
-  <>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7l4 3-1.5 5h-5L8 10zM12 3v4M21 10l-5 0M3 10h5M7 20l2.5-5M17 20l-2.5-5" />
-  </>
-);
-
-CAT_PATHS.fashion = <path d="M8 3l4 3 4-3 5 4-3 4-2-1v11H8V10l-2 1-3-4z" />;
-CAT_PATHS.brands = (
-  <>
-    <path d="M12 3h8v8l-9 9-8-8z" />
-    <circle cx="16" cy="8" r="1.4" />
-  </>
-);
-
-CAT_PATHS.screen = <path d="M3 10h18v10H3zM3 10l-.6-3.5L19.8 3l.7 3.6L3 10M8 5.8l2.5 3M13.5 4.6l2.5 3" />;
-CAT_PATHS.pop = <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.7l-5.4 3 1.1-6.1L3.2 9.4l6.1-.8z" />;
-CAT_PATHS.words = <path d="M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5" />;
-
-export function CategoryIcon({ category, size = 20 }: { category: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {CAT_PATHS[category] ?? CAT_PATHS.geography}
     </svg>
   );
 }

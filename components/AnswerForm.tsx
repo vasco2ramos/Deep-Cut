@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TimerRing, WordReveal } from "@/components/anim";
-import { sound } from "@/lib/audio";
 
 /**
- * Prompt, clock and answer box, shared by solo games and phones.
+ * Prompt, clock and answer box on the phones.
  * Sends once: on submit, or by itself when time runs out. If `onSubmit`
  * resolves to false (a dropped connection), the box opens again for a retry.
  */
@@ -15,8 +14,6 @@ export function AnswerForm({
   total,
   placeholder,
   submitLabel,
-  header,
-  ticks = false,
   onSubmit,
 }: {
   prompt: string;
@@ -24,8 +21,6 @@ export function AnswerForm({
   total: number;
   placeholder: string;
   submitLabel: string;
-  header?: React.ReactNode;
-  ticks?: boolean;
   onSubmit: (text: string) => Promise<boolean>;
 }) {
   const [text, setText] = useState("");
@@ -49,21 +44,17 @@ export function AnswerForm({
   );
 
   useEffect(() => {
-    let last = 0;
     const id = setInterval(() => {
       const now = Date.now();
       if (now >= deadline && now >= retryAt.current) send(textRef.current);
-      const left = Math.ceil((deadline - now) / 1000);
-      if (ticks && left !== last && left > 0 && left <= 5 && !sent.current) sound?.tick(left <= 2);
-      last = left;
-    }, 100);
+    }, 200);
     return () => clearInterval(id);
-  }, [deadline, send, ticks]);
+  }, [deadline, send]);
 
   return (
     <div className="panel" style={{ gap: 16 }}>
       <div className="row">
-        {header ?? <span />}
+        <span />
         <TimerRing deadline={deadline} total={total} size={62} />
       </div>
       <WordReveal text={prompt} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * Building blocks for scenes that move without being redrawn. The scenery is a
@@ -23,15 +23,24 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 /** Plays keyframes once per mount, off the main thread. Seconds, like the rest of the game. */
 export function play(el: Element, frames: Keyframe[], { at = 0, dur, ease = "linear", times = 1, loop }: Timing) {
   const moves = frames.some((f) => "transform" in f);
-  return el.animate(frames, {
+  const still = moves && reduced();
+  const going = el.animate(frames, {
     delay: at * 1000,
     // With "reduce motion" on, things appear where they belong instead of travelling there.
-    duration: moves && reduced() ? 1 : dur * 1000,
+    duration: still && !loop ? 1 : dur * 1000,
     easing: ease,
     iterations: loop ? Infinity : times,
     fill: "both",
   });
+  if (still && loop) going.pause();
+  return going;
 }
+
+/** Paws, not leaps: a few steps' worth of bobbing for a drawing `tall` units high. */
+export const scamper = (steps: number, tilt: number, tall: number): Keyframe[] =>
+  Array.from({ length: steps * 2 + 1 }, (_, k) => ({
+    transform: `translateY(${k % 2 ? ((-5 / tall) * 100).toFixed(2) : 0}%) rotate(${k === 0 || k === steps * 2 ? 0 : tilt + (k % 2 ? -4 : 4)}deg)`,
+  }));
 
 export type Move = Timing & { frames: Keyframe[] };
 
@@ -81,4 +90,66 @@ export function Smoke({ box, x, y }: { box: Box; x: number; y: number }) {
       <i /><i />
     </div>
   );
+}
+
+const LEAVE: Keyframe[] = [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-16px)" }];
+
+/**
+ * One screen at a time: when `id` changes, the old screen leaves and only then
+ * the new one comes in. The old one is shown as it last was.
+ */
+export function Swap({ id, className = "rise", style, leave = 0.22, children }: { id: string; className?: string; style?: React.CSSProperties; leave?: number; children: React.ReactNode }) {
+  const [shown, setShown] = useState(id);
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef(children);
+  if (shown === id) last.current = children;
+  useLayoutEffect(() => {
+    if (shown === id) return;
+    const going = play(ref.current!, LEAVE, { dur: leave, ease: "ease-in" });
+    const timer = setTimeout(() => setShown(id), leave * 1000);
+    return () => {
+      clearTimeout(timer);
+      going.cancel();
+    };
+  }, [id, shown, leave]);
+  return <div key={shown} ref={ref} className={className} style={style}>{last.current}</div>;
+}
+
+/** Fades its content out before removing it. */
+export function Presence({ show, leave = 0.4, children }: { show: boolean; leave?: number; children: React.ReactNode }) {
+  const [there, setThere] = useState(show);
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef(children);
+  if (show) last.current = children;
+  useEffect(() => {
+    if (show) return setThere(true);
+    if (!ref.current) return;
+    const going = play(ref.current, [{ opacity: 1 }, { opacity: 0 }], { dur: leave });
+    const timer = setTimeout(() => setThere(false), leave * 1000);
+    return () => {
+      clearTimeout(timer);
+      going.cancel();
+    };
+  }, [show, leave]);
+  return show || there ? <div ref={ref}>{last.current}</div> : null;
+}
+
+/** Children with a `data-flip` name glide to their new place when their order changes. */
+export function useFlip<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const was = useRef(new Map<string, [number, number]>());
+  useLayoutEffect(() => {
+    const now = new Map<string, [number, number]>();
+    const all = [...(ref.current?.children ?? [])] as HTMLElement[];
+    for (const el of all) if (el.dataset.flip) now.set(el.dataset.flip, [el.offsetLeft, el.offsetTop]);
+    for (const el of all) {
+      const from = was.current.get(el.dataset.flip ?? "");
+      const to = now.get(el.dataset.flip ?? "");
+      if (!from || !to || (from[0] === to[0] && from[1] === to[1])) continue;
+      const glide = play(el, [{ transform: `translate(${from[0] - to[0]}px, ${from[1] - to[1]}px)` }, { transform: "none" }], { dur: 0.5, ease: "cubic-bezier(0.3, 1.2, 0.5, 1)" });
+      glide.onfinish = () => glide.cancel();
+    }
+    was.current = now;
+  });
+  return ref;
 }

@@ -54,7 +54,8 @@ html { background: #1b3d33; }
   75% { opacity: 0.9; }
 }
 /* Nothing else moves while the TV map is on: that screen has enough to do */
-body:has(.tv .stage) .backdrop i { display: none; }
+body:has(.tv .stage, .owl-show) .backdrop i { display: none; }
+@media (max-width: 900px) { .backdrop i:nth-child(n + 8) { display: none; } }
 
 /* Scenes made of layers, see components/Stage.tsx */
 .stage { position: relative; width: 100%; overflow: hidden; contain: paint; background: #6fa98a; }
@@ -77,7 +78,27 @@ body:has(.tv .stage) .backdrop i { display: none; }
 /* Only worth showing if the wait is a real one */
 .patient { animation: rise 0.3s ease-out 1.5s both; }
 .word { display: inline-block; margin-right: 0.28em; animation: rise 0.3s ease-out both; }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+/* Ways to come in. Only position, size and opacity, so the graphics chip does the work. Delay with animation-delay. */
+.rise { animation: rise 0.35s ease-out backwards; }
+.fade { animation: fade 0.35s ease-out backwards; }
+.slide { animation: slide 0.4s cubic-bezier(0.3, 1.3, 0.6, 1) backwards; }
+.pop { animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.6, 1) backwards; }
+.flip { animation: flip 0.35s ease-out backwards; }
+.shake { animation: shake 0.5s ease-out backwards; }
+.thump { animation: thump 0.4s ease-out; }
+.draw { stroke-dasharray: 1.02; animation: draw 0.6s ease-out 0.25s backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes slide { from { opacity: 0; transform: translateX(var(--from, -50px)); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.2) rotate(-20deg); } 40% { opacity: 1; } }
+@keyframes flip { from { transform: rotateX(90deg); } }
+@keyframes shake { 0% { opacity: 0; transform: translateX(-60px); } 25% { opacity: 1; transform: translateX(10px); } 50% { transform: translateX(-10px); } 75% { transform: translateX(6px); } }
+@keyframes thump { 50% { transform: scale(1.06); } }
+@keyframes draw { from { stroke-dashoffset: 1.02; } }
+.hop { animation: hop 0.6s ease-in-out; }
+@keyframes hop { 50% { transform: translateY(-8px); } }
+.thinking { transform-origin: 50% 90%; animation: thinking 2.4s ease-in-out infinite; }
+@keyframes thinking { 20%, 40% { transform: rotate(-12deg); } 60%, 80% { transform: rotate(12deg); } }
 .leaf { position: absolute; width: 13px; height: 13px; border-radius: 0 75% 0 75%; }
 .ring { position: relative; flex-shrink: 0; }
 .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -88,11 +109,11 @@ body:has(.tv .stage) .backdrop i { display: none; }
 @keyframes beat { from { transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) {
   .backdrop i { animation: none; opacity: 0.5; }
-  .smoke i, .breathe, .bobbing, .word, .ring-number.urgent { animation: none; }
+  .smoke i, .breathe, .bobbing, .word, .ring-number.urgent, .rise, .slide, .pop, .flip, .shake, .thump, .draw, .hop, .thinking, .stamp, .chip.in, .owl-card { animation: none !important; }
 }
 
 /* Cards: anything light, where text goes dark again */
-.panel, .chip, .rank, .plate, .reveal-card, .pill, .code-pill, .big-code span, .woods, .journey, .stump-sign, .langs button, button.ghost, .btn.ghost, input[type="text"] {
+.panel, .chip, .rank, .plate, .reveal-card, .pill, .code-pill, .big-code span, .woods, .stump-sign, .langs button, button.ghost, .btn.ghost, input[type="text"] {
   --text: #2b2118;
   --muted: #75644f;
   --cut: var(--accent);
@@ -176,7 +197,6 @@ button.kick:hover, button.kick:focus-visible { background: var(--bad); color: #f
 }
 .langs button[aria-pressed="true"] { border-color: #b9741a; background: #f6b544; color: #2b2118; }
 
-.pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--line);
@@ -209,9 +229,6 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 
 .points { font-size: 40px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.results { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.results li { border-bottom: 1px dashed var(--line); padding-bottom: 10px; }
-.results li:last-child { border-bottom: 0; padding-bottom: 0; }
 
 /* ---------- TV host ---------- */
 .shell:has(.tv) { max-width: none; padding: 0; }
@@ -225,7 +242,8 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .code-pill { font-size: 28px; font-weight: 900; letter-spacing: 6px; padding: 6px 16px; border: 2px solid var(--text); border-radius: 12px; background: var(--panel); }
 .big-code { display: flex; gap: 10px; perspective: 400px; }
 .big-code span { font-size: 84px; font-weight: 900; width: 84px; text-align: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; display: inline-block; box-shadow: var(--shadow); }
-.chip { display: inline-flex; gap: 8px; align-items: center; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--line); font-size: 22px; font-weight: 800; background: var(--panel); }
+.chip { display: inline-flex; gap: 8px; align-items: center; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--line); font-size: 22px; font-weight: 800; background: var(--panel); transition: background-color 0.35s, color 0.35s; }
+.chip.in { background: #8cc46a; color: #1d3312; animation: hop 0.35s ease-in-out; }
 .tv-crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 10px; flex: 1; min-height: 160px; align-content: center; }
 .rank { display: flex; align-items: center; min-width: 0; background: var(--panel, #fffaf0); border: 2.5px solid var(--line); border-radius: 16px; }
 .woods { border: 5px solid var(--panel); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
@@ -233,10 +251,8 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .tv > header, .tv h1, .tv h2.tv-prompt { text-shadow: 0 2px 10px rgba(6, 22, 16, 0.55); }
 .tv .panel h2, .tv > header button, .tv > header .code-pill { text-shadow: none; }
 
-/* A little window on the forest, following one traveller */
-.journey { position: relative; overflow: hidden; border-radius: 14px; }
-.journey-strip { background: url(/forest-strip.webp) 0 0 / 100% 100%; will-change: transform; }
-.journey-note { position: absolute; top: 8px; left: 50%; transform: translate(-50%, 0); display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 5px; border-radius: 999px; background: var(--panel); font: 600 16px "Fredoka Variable", sans-serif; box-shadow: var(--shadow); white-space: nowrap; }
+/* The race on the front page */
+.home-race { position: relative; overflow: hidden; border-radius: 16px; border: 4px solid var(--panel); background: #6fa98a url(/forest-strip.webp) 0 0 / 100% 100%; box-shadow: var(--shadow); contain: paint; }
 
 /* Podium of tree stumps */
 /* Stumps grow out of the ground: everything below the grass line is cut off */
@@ -251,7 +267,8 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .reveal-card { position: relative; display: flex; align-items: center; gap: 20px; padding: 16px 24px; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); font-size: 22px; box-shadow: var(--shadow); }
 .reveal-list.dense { display: grid; grid-template-columns: 1fr 1fr; max-width: none; }
 .reveal-list.dense .reveal-card { padding: 8px 18px; gap: 12px; font-size: 19px; }
-.stamp { position: absolute; right: 150px; border: 3px solid var(--bad); color: var(--bad); padding: 4px 12px; border-radius: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; font-size: 18px; background: rgba(255, 253, 248, 0.92); }
+.stamp { position: absolute; right: 150px; border: 3px solid var(--bad); color: var(--bad); padding: 4px 12px; border-radius: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; font-size: 18px; background: rgba(255, 253, 248, 0.92); transform: rotate(-8deg); animation: stamp 0.25s ease-in 0.25s backwards; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-20deg) scale(2.5); } }
 @media (max-width: 900px) {
   .tv { padding: 20px; }
   .tv-grid, .tv-finale, .reveal-list.dense { grid-template-columns: 1fr; }
@@ -262,33 +279,38 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 /* The owl's show, components/OwlShow.tsx. Sizes are for the 1600 x 900 TV. */
 .owl-show { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: radial-gradient(circle at 60% 40%, rgba(38, 30, 66, 0.9), rgba(10, 10, 24, 0.97)); color: #fff; }
 .owl-show::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(#5b3a24, #33200f); border-top: 6px solid #8a5c38; z-index: -1; }
-.owl-beam { position: absolute; top: -120px; width: 330px; height: 1200px; transform-origin: 50% 0; background: linear-gradient(rgba(255, 236, 170, 0.34), rgba(255, 236, 170, 0.02) 85%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); pointer-events: none; }
+.owl-beam { position: absolute; top: -120px; width: 330px; height: 1200px; transform-origin: 50% 0; pointer-events: none; }
 .owl-wash, .owl-dark { position: absolute; inset: 0; pointer-events: none; }
 .owl-dark { background: radial-gradient(circle at 66% 62%, transparent 22%, rgba(5, 4, 14, 0.82) 60%); }
 .owl-marquee { position: absolute; top: 30px; left: 50%; padding: 12px 44px; border-radius: 20px; background: #a62a20; border: 5px solid #e2b13c; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); z-index: 3; white-space: nowrap; }
 .owl-marquee span { font-size: 50px; font-weight: 700; color: #fff3cf; }
-.owl-marquee i { position: absolute; width: 13px; height: 13px; margin: -7px; border-radius: 50%; background: #ffe48f; box-shadow: 0 0 9px #ffd75e; animation: bulb 0.9s steps(1) infinite; }
-.owl-marquee i.odd { animation-delay: -0.45s; }
+.owl-marquee i { position: absolute; width: 13px; height: 13px; margin: -7px; border-radius: 50%; background: #ffe48f; box-shadow: 0 0 9px #ffd75e; }
+.bulbs { position: absolute; inset: 0; animation: bulb 0.9s steps(1) infinite; }
+.bulbs.odd { animation-delay: -0.45s; }
 @keyframes bulb { 50% { opacity: 0.25; } }
 .owl-host { position: absolute; left: 150px; bottom: 60px; width: 330px; z-index: 2; }
 .owl-stump { position: relative; height: 130px; margin: -22px 10px 0; border-radius: 0 0 26px 26px; background: linear-gradient(90deg, #6b452a, #94643f 45%, #5d3a22); }
 .owl-stump i { position: absolute; left: 0; right: 0; top: -20px; height: 44px; border-radius: 50%; background: #d9b27a; border: 5px solid #6b452a; }
 .owl-host > :first-child { position: relative; z-index: 1; }
-.owl-body { animation: owl-talk 0.5s ease-in-out infinite; transform-origin: 50% 100%; }
+.owl-body { position: relative; width: 330px; height: 392px; animation: owl-talk 0.5s ease-in-out infinite; transform-origin: 50% 100%; }
 .owl-body.tense { animation: owl-lean 0.8s ease-out both; }
 .owl-body.cheer { animation: owl-hop 0.42s ease-in-out infinite; }
 .owl-body.shame { animation: owl-shake 0.9s ease-in-out 2; }
+.owl-body svg { position: absolute; inset: 0; overflow: visible; }
 @keyframes owl-talk { 50% { transform: scale(1.02, 0.98) rotate(1.2deg); } }
 @keyframes owl-lean { to { transform: rotate(7deg) scale(1.05); } }
 @keyframes owl-hop { 50% { transform: translateY(-24px); } }
 @keyframes owl-shake { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
 .owl-body.talk .owl-jaw, .owl-body.cheer .owl-jaw { animation: owl-jaw 0.22s ease-in-out 9 alternate; }
-@keyframes owl-jaw { to { transform: translateY(6px); } }
+@keyframes owl-jaw { to { transform: translateY(12px); } }
 .owl-body .glint { animation: bulb 1.8s ease-in-out infinite; }
 .owl-bubble { position: absolute; left: 118px; top: 150px; width: 440px; padding: 20px 26px; border-radius: 26px; background: #fffaf0; color: #2b2118; font: 600 29px/1.25 "Fredoka Variable", sans-serif; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); transform-origin: 45% 110%; z-index: 4; }
 .owl-bubble::after { content: ""; position: absolute; left: 180px; bottom: -22px; border: 12px solid transparent; border-top-color: #fffaf0; border-left-color: #fffaf0; }
 .owl-contest { position: absolute; left: 590px; right: 90px; top: 0; bottom: 0; z-index: 1; }
-.owl-card { position: absolute; left: 40px; right: 40px; top: 170px; min-height: 210px; padding: 26px 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border-radius: 26px; background: #fffaf0; color: #2b2118; border: 6px solid; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+.owl-card { position: absolute; left: 40px; right: 40px; top: 170px; min-height: 210px; padding: 26px 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border-radius: 26px; background: #fffaf0; color: #2b2118; border: 6px solid; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); animation: owl-card 0.6s cubic-bezier(0.3, 1.25, 0.5, 1) backwards; }
+@keyframes owl-card { from { transform: translateY(-500px) rotate(-5deg); } }
+.owl-card.slapped { animation: slapped 0.5s ease-out both; }
+@keyframes slapped { 50% { opacity: 0.75; transform: rotate(7deg); } to { opacity: 0.75; transform: rotate(4deg); } }
 .owl-card .muted { color: #75644f; font-size: 27px; }
 .owl-card strong { line-height: 1.08; overflow-wrap: anywhere; }
 .owl-sign { position: absolute; left: -46px; top: -46px; }
@@ -309,4 +331,4 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .owl-quick.two { grid-template-columns: 1fr 1fr; }
 .owl-curtain { position: absolute; top: 0; bottom: 0; width: 51%; z-index: 6; background: repeating-linear-gradient(90deg, #7d1a14 0 26px, #a8281f 40px 58px, #c23a2e 66px, #7d1a14 92px); box-shadow: 0 0 40px rgba(0, 0, 0, 0.6); }
 .owl-skip { position: absolute; right: 120px; bottom: 14px; z-index: 7; font-size: 17px; padding: 6px 16px; opacity: 0.75; }
-@media (prefers-reduced-motion: reduce) { .owl-body, .owl-body *, .owl-marquee i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .owl-body, .owl-body *, .bulbs { animation: none !important; } }

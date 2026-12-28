@@ -1,6 +1,6 @@
 # Deep Cut
 
-A trivia road trip: get from A to B, and rarer answers are shortcuts that cover more ground. Players pick English, Portuguese or Italian. Party mode (TV + phones) comes next.
+A trivia road trip: get from A to B, and rarer answers are shortcuts that cover more ground. A party game: one TV or laptop hosts, everyone answers on their phone in English, Portuguese or Italian.
 
 ## Run it
 
@@ -14,10 +14,11 @@ Open http://localhost:3000.
 
 ## How it's built
 
-- **Next.js 15** (App Router), client pages only for now.
+- **Next.js 15** (App Router), three pages: home, `/host` for the TV, `/join` for phones.
 - **Supabase** project `deep-cut` (`hjsrvupryxoeoynwpzeo`, eu-west-3).
-- The browser calls three Postgres functions through RPC: `dc_start_daily`, `dc_open_prompt`, `dc_submit`. They are `SECURITY DEFINER`; every table has RLS on with no client policies, so answer lists never reach the browser.
-- Timing is server-side: `dc_open_prompt` stamps `opened_at`, `dc_submit` rejects answers after the timer plus 3 s grace.
+- The browser calls the `dc_room_*` Postgres functions through RPC. They are `SECURITY DEFINER`; every table has RLS on with no client policies, so answer lists never reach the browser.
+- Timing is server-side: late answers are rejected after the timer plus a few seconds' grace.
+- There was a solo game until December 2026. Its plays stay in `daily_plays` and `play_prompts`, because they count towards rarity.
 
 ### Matching (`dc_match`)
 
@@ -49,7 +50,7 @@ python3 content/build_countries_seed.py package/countries.json
 
 ## Tests
 
-`supabase/tests/game_test.sql` checks matching (accents, typos, aliases, wrong answers), content integrity (every prompt and answer has text, tiers and names in all three languages), the daily and random flows, party mode (duplicates, host-only actions, finishing) and security (anon can't read answers or call internal functions). It runs in a transaction and rolls back.
+`supabase/tests/game_test.sql` checks matching (accents, typos, aliases, wrong answers), content integrity (every prompt and answer has text, tiers and names in all three languages), party mode (duplicates, host-only actions, finishing) and security (anon can't read answers or call internal functions). It runs in a transaction and rolls back.
 
 - On every push and pull request, GitHub Actions starts a fresh local Supabase, applies all migrations and runs the suite, plus typecheck and build.
 - Nightly (and on demand) it runs the same suite against production if the `SUPABASE_DB_URL` repository secret is set.
@@ -58,38 +59,28 @@ Run it yourself: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/game_test.
 
 Note: the production database was migrated through the Supabase connector, so its migration history names don't match these filenames one to one. The schema matches; don't run `supabase db push` against production without reconciling first.
 
-## Roadmap
-
-- [x] M0: schema, RLS, seed, deploy-ready app
-- [x] M1: solo daily in EN/PT/IT (in progress: playtesting)
-- [ ] M2: party mode (TV host screen, phone controllers, Supabase Realtime)
-- [ ] M3: content pipeline, admin review queue
-- [ ] M4: accounts, streaks, launch
-
-
 ## Content and repetition (Dec 2026)
 
 - 218 live prompts across 12 categories (countries, capitals, places, nature, food, fashion, brands, arts, myths, science, sport, languages).
 - Hand-written EN/PT/IT lists live in `content/lists_data.py` and `content/lists_brands.py`; `content/build_extra_seed.py` turns them into a JSON payload with
   wordfreq familiarity and warns about clashing names. `public.dc_import_lists(jsonb)` upserts a payload and rebuilds prompts.
-- Random trips pick the prompts a player has seen least, at most two per category. Party rounds avoid repeats for everyone at
-  the table and never use the same category twice in a row. The daily set skips the last 25 days and mixes categories.
+- Rounds avoid repeats for everyone at the table and never use the same category twice in a row.
 
 ## Look and feel
 
 Storybook woodland: each player is a forest animal with a scarf in their colour, racing along trails from home to
 Grandma's cottage. Shortcuts leap over the trees; a deep cut is a huge leap with a burst of leaves and a full-screen moment.
-Solo games follow a little red hood along a forest path. When a party game ends, the TV shows a podium and awards
+When a party game ends, the TV shows a podium and awards
 (`dc_room_summary`), and each phone shows the player's place, numbers and best answer.
 
 
 ## Screens (Dec 2026)
 
 - TV screens are drawn for 1600 x 900 and scaled with `--tv` (`useTvScale` in `app/host/page.tsx`), so they fit any TV with up to 12 players.
-- `lib/cast.ts` decides each player's animal and colour. `components/AnswerForm.tsx` is the answer box for both solo games and phones.
+- `lib/cast.ts` decides each player's animal and colour. `components/AnswerForm.tsx` is the answer box on phones.
 - The TV broadcasts `finale` when its podium appears, and phones wait for it (60 s fallback) so they don't give away the result.
-- Per-frame movement (timer ring, solo path) is written straight to the DOM. React renders only when something changes.
-- The device's "reduce motion" setting is respected through `components/Providers.tsx`.
+- Per-frame movement (timer ring, animals) runs on the graphics chip. React renders only when something changes.
+- The device's "reduce motion" setting is respected in `play()` (`components/Stage.tsx`) and at the end of `app/globals.css`'s animations.
 
 ## Rooms
 
@@ -114,6 +105,9 @@ When a game ends, answers that weren't on the lists go to an AI referee (the owl
 - The forest is a set of pictures in `public/`, painted from `components/ForestArt.tsx` by `scripts/paint-forest.tsx`. After changing the art, run the script and commit the pictures.
 - Whatever moves on top is its own layer and only changes `transform` or `opacity` (`components/Stage.tsx`), so nothing is redrawn per frame. Please don't animate anything inside a large SVG, or `top`, `height`, `filter` and the like.
 
+- There is no animation library. Ways to come in are CSS classes (`rise`, `fade`, `slide`, `pop`); `Stage.tsx` has `Fx` for anything special, `Swap` to change screens, `Presence` to fade out and `useFlip` for lists that re-sort.
+- The live connection (`lib/realtime.ts`) loads once a room is open. With it, phones only ask for news every 5 s and the TV every 3 s; without it, every 2 s.
+
 ## The owl's show
 
-When a party game ends and the referee has judged something, the TV puts on `components/OwlShow.tsx` before the podium: each unknown answer goes on stage, the owl (lines in `lib/owlLines.ts`) keeps everyone waiting, and the animal is paid or dropped through the trapdoor. `programme()` picks the order: good and bad news alternate, the best win comes last and is announced as a "no" first. More than three rejections get a quick round. `dc_owl_show` feeds it. Nothing judged, no show.
+When a party game ends and the referee has judged something, the TV puts on `components/OwlShow.tsx` before the podium: each unknown answer goes on stage, the owl (lines in `lib/owlLines.ts`) keeps everyone waiting, and the animal is paid or dropped through the trapdoor. `programme()` picks the order: good and bad news alternate, the best win comes last and is announced as a "no" first. After every win the race map drops in and that player travels on; the winner only walks into the house once the owl is done. More than three rejections get a quick round. `dc_owl_show` feeds it. Nothing judged, no show.

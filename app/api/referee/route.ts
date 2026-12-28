@@ -10,11 +10,11 @@ export async function POST(req: Request) {
   const token = req.headers.get("x-vercel-oidc-token") ?? process.env.VERCEL_OIDC_TOKEN;
   if (!token) return NextResponse.json({ error: "no identity token" }, { status: 503 });
   try {
-    const { code, play } = await req.json();
+    const { code } = await req.json();
     const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/referee`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-vercel-oidc": token },
-      body: JSON.stringify({ code, play }),
+      body: JSON.stringify({ code }),
       signal: AbortSignal.timeout(28000),
     });
     return NextResponse.json(await res.json(), { status: res.status });

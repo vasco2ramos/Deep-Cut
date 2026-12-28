@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Confetti, tierColor } from "@/components/anim";
@@ -227,9 +226,9 @@ function Scene({ mood, says, enter, children }: { mood: Mood; says: string; ente
 
 function Bubble({ text, delay = 0 }: { text: string; delay?: number }) {
   return (
-    <motion.div className="owl-bubble" initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay, type: "spring", stiffness: 420, damping: 22 }}>
+    <div className="owl-bubble pop" style={{ animationDelay: `${delay}s` }}>
       {text}
-    </motion.div>
+    </div>
   );
 }
 
@@ -277,11 +276,8 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
       {phase === "drums" && <Fx className="owl-dark" moves={[{ dur: VERDICT - DRUMS, frames: [{ opacity: 0 }, { opacity: 1 }] }]} />}
 
       <div className="owl-contest">
-        <motion.div
-          className="owl-card"
-          initial={{ y: -500, rotate: -5 }}
-          animate={over && c.kind === "no" ? { y: 0, rotate: [0, 7, 4], opacity: 0.75 } : { y: 0, rotate: 0 }}
-          transition={{ type: over ? "tween" : "spring", duration: 0.5, stiffness: 200, damping: 17 }}
+        <div
+          className={over && c.kind === "no" ? "owl-card slapped" : "owl-card"}
           style={{ borderColor: over ? color : "var(--line)" }}
         >
           <span className="muted">{c.question}</span>
@@ -289,11 +285,11 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
           {phase === "fake" && <Stamp text={L.stampNo} color="#8d2f25" />}
           {over && <Stamp text={c.kind === "yes" ? `+${c.points} km` : c.kind === "twins" ? L.stampTwin : L.stampNo} color={color} />}
           {over && c.kind === "yes" && (
-            <motion.span className="owl-sign" initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.15, type: "spring", stiffness: 260, damping: 11 }}>
+            <span className="owl-sign pop" style={{ animationDelay: "0.15s" }}>
               <RouteSign outcome="scored" tier={c.tier} size={104} animate={false} />
-            </motion.span>
+            </span>
           )}
-        </motion.div>
+        </div>
 
         <div className="owl-floor">
           <div className="owl-spot" />
@@ -313,7 +309,8 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
 }
 
 const WALK: Move = { dur: 0.75, ease: "cubic-bezier(0.2, 0.8, 0.3, 1)", frames: [{ transform: "translateX(900px)" }, { transform: "none" }] };
-const TREMBLE: Move = { dur: 0.11, loop: true, frames: [{ transform: "translateX(-3px) rotate(-1.5deg)" }, { transform: "translateX(3px) rotate(1.5deg)" }, { transform: "translateX(-3px) rotate(-1.5deg)" }] };
+// Ten wobbles in one go: restarting the animation every tenth of a second would wake the page each time.
+const TREMBLE: Move = { dur: 1.1, loop: true, frames: Array.from({ length: 21 }, (_, k) => ({ transform: k % 2 ? "translateX(3px) rotate(1.5deg)" : "translateX(-3px) rotate(-1.5deg)" })) };
 const JUMP: Move = { dur: 0.55, times: 5, ease: "cubic-bezier(0.3, 0, 0.6, 1)", frames: [{ transform: "none" }, { transform: "translateY(-95px) rotate(-7deg)", easing: "ease-in" }, { transform: "none" }] };
 // It hangs in the air for a moment, looks down, and goes.
 const FALL: Move = { dur: 1.25, frames: [{ transform: "none" }, { transform: "translateY(-16px)", offset: 0.3 }, { transform: "translateY(-16px)", offset: 0.52, easing: "ease-in" }, { transform: "translateY(520px) rotate(80deg)" }] };
@@ -403,12 +400,17 @@ function Quick({ rows, says, cast }: { rows: Verdict[]; says: string; cast: Cast
   );
 }
 
-/** Two spotlights sweeping the stage. */
+/** Two spotlights sweeping the stage: a picture each, so swinging them costs nothing. */
 function Beams() {
   return (
     <>
       {[0, 1].map((k) => (
-        <Fx key={k} className="owl-beam" style={{ left: k ? "62%" : "16%" }} moves={[{ dur: 5 + k * 1.4, loop: true, ease: "ease-in-out", frames: [{ transform: `rotate(${k ? 16 : -16}deg)` }, { transform: `rotate(${k ? -12 : 14}deg)` }, { transform: `rotate(${k ? 16 : -16}deg)` }] }]} />
+        <Fx key={k} className="owl-beam" style={{ left: k ? "62%" : "16%" }} moves={[{ dur: 5 + k * 1.4, loop: true, ease: "ease-in-out", frames: [{ transform: `rotate(${k ? 16 : -16}deg)` }, { transform: `rotate(${k ? -12 : 14}deg)` }, { transform: `rotate(${k ? 16 : -16}deg)` }] }]}>
+          <svg viewBox="0 0 330 1200" aria-hidden>
+            <linearGradient id={`beam${k}`} x2="0" y2="1"><stop stopColor="#ffecaa" stopOpacity="0.34" /><stop offset="0.85" stopColor="#ffecaa" stopOpacity="0.02" /></linearGradient>
+            <path d="M152 0 H178 L330 1200 H0 Z" fill={`url(#beam${k})`} />
+          </svg>
+        </Fx>
       ))}
     </>
   );
@@ -418,12 +420,13 @@ function Beams() {
 function Marquee({ text }: { text: string }) {
   const bulbs = Array.from({ length: 34 }, (_, k) => {
     const top = k < 15, bottom = k >= 17 && k < 32;
-    return { left: top ? `${(k / 14) * 100}%` : bottom ? `${((k - 17) / 14) * 100}%` : k % 2 ? "0%" : "100%", top: top ? "0%" : bottom ? "100%" : "50%", odd: k % 2 === 1 };
+    return { left: top ? `${(k / 14) * 100}%` : bottom ? `${((k - 17) / 14) * 100}%` : k % 2 ? "0%" : "100%", top: top ? "0%" : bottom ? "100%" : "50%", };
   });
   return (
     <Fx className="owl-marquee" moves={[{ at: 0.35, dur: 0.6, ease: "cubic-bezier(0.3, 1.4, 0.6, 1)", frames: [{ transform: "translate(-50%, -260px)" }, { transform: "translate(-50%, 0)" }] }]}>
       <span className="display">{text}</span>
-      {bulbs.map((b, k) => <i key={k} className={b.odd ? "odd" : undefined} style={{ left: b.left, top: b.top }} />)}
+      {/* every other bulb blinks together, so that's two layers instead of 34 */}
+      {[0, 1].map((odd) => <div key={odd} className={odd ? "bulbs odd" : "bulbs"}>{bulbs.map((b, k) => k % 2 === odd && <i key={k} style={b} />)}</div>)}
     </Fx>
   );
 }
@@ -444,8 +447,11 @@ function Curtains({ close }: { close?: number }) {
 function Host({ mood }: { mood: Mood }) {
   const ink = "#2b2118";
   const up = mood === "cheer";
+  // The glitter and the beak keep moving, so they are drawings of their own: the owl underneath isn't drawn again.
+  const part = { viewBox: "-80 -100 160 190", width: 330, height: 392 };
   return (
-    <svg viewBox="-80 -100 160 190" width={330} height={392} className={`owl-body ${mood}`} style={{ overflow: "visible", display: "block" }} aria-label="owl">
+    <div className={`owl-body ${mood}`}>
+    <svg {...part} aria-label="owl">
       <g stroke={ink} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round">
         <path d="M-14 74 l-8 10 M-14 74 v11 M-14 74 l8 10 M14 74 l-8 10 M14 74 v11 M14 74 l8 10" fill="none" />
         {/* far wing */}
@@ -457,7 +463,6 @@ function Host({ mood }: { mood: Mood }) {
         <path d="M-45 -2 Q-46 44 0 76 Q46 44 45 -2 Q24 12 0 34 Q-24 12 -45 -2 Z" fill="#c8362b" />
         <path d="M-22 8 L0 34 L22 8 Q0 18 -22 8 Z" fill="#fffaf0" />
         <path d="M-45 -2 L-22 8 L-6 46 L-30 22 Z M45 -2 L22 8 L6 46 L30 22 Z" fill="#e2b13c" />
-        {[0, 1, 2, 3, 4, 5].map((k) => <path key={k} d={`M${-22 + rnd(k) * 44} ${32 + rnd(k + 7) * 16} l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z`} fill="#ffe9a8" stroke="none" className="glint" style={{ animationDelay: `${k * 0.3}s` }} />)}
         <circle cx={0} cy={50} r={2.6} fill="#ffe9a8" />
         {/* bow tie */}
         <path d="M0 10 L-17 1 V19 Z M0 10 L17 1 V19 Z" fill="#2b2118" />
@@ -475,7 +480,6 @@ function Host({ mood }: { mood: Mood }) {
         {mood === "shame" && <path d="M-34 -31 A17 17 0 0 1 0 -31 Z M0 -31 A17 17 0 0 1 34 -31 Z" fill="#7d5434" />}
         {mood === "tense" && <path d="M-34 -52 L-8 -45 M34 -52 L8 -45" fill="none" strokeWidth={5} />}
         <path d="M-6 -20 H8 L1 -8 Z" fill="#f3a531" />
-        <path className="owl-jaw" d="M-4 -12 H6 L1 -3 Z" fill="#d9822b" />
         {/* near wing with the microphone */}
         <g style={{ transform: up ? "rotate(-70deg)" : "none", transformOrigin: "36px 6px", transition: "transform 0.25s" }}>
           <path d="M40 0 Q64 14 40 32 Q30 26 28 14 Z" fill="#7d5434" />
@@ -484,6 +488,13 @@ function Host({ mood }: { mood: Mood }) {
         </g>
       </g>
     </svg>
+    {[0, 1, 2].map((n) => (
+      <svg key={n} {...part} className="glint" style={{ animationDelay: `${n * -0.6}s` }} aria-hidden>
+        {[n, n + 3].map((k) => <path key={k} d={`M${-22 + rnd(k) * 44} ${32 + rnd(k + 7) * 16} l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z`} fill="#ffe9a8" />)}
+      </svg>
+    ))}
+    <svg {...part} className="owl-jaw" aria-hidden><path d="M-4 -12 H6 L1 -3 Z" fill="#d9822b" stroke={ink} strokeWidth={3} strokeLinejoin="round" /></svg>
+    </div>
   );
 }
 

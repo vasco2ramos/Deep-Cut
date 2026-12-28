@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Confetti, CountUp, tierColor } from "@/components/anim";
 import { CRITTER_NAMES, Critter, Crown } from "@/components/Critters";
@@ -9,9 +8,7 @@ import { GrandmasCottage } from "@/components/Houses";
 import { RouteSign } from "@/components/icons";
 import type { PlayerSummary } from "@/lib/client";
 import type { Cast } from "@/lib/cast";
-import type { T, Lang } from "@/lib/i18n";
-
-type Dict = (typeof T)[Lang];
+import type { Dict, Lang } from "@/lib/i18n";
 export type AwardKey = "deep" | "shortcuts" | "steady" | "herd" | "lost";
 export type Award = { key: AwardKey; nickname: string; value: number };
 
@@ -64,10 +61,10 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
 
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
-      <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 14 }} style={{ display: "flex", alignItems: "center", gap: 18 }}>
+      <div className="pop" style={{ display: "flex", alignItems: "center", gap: 18 }}>
         <svg width="132" height="116" viewBox="-104 -176 208 184" style={{ overflow: "visible" }} aria-hidden><GrandmasCottage x={0} y={0} id="fin" /></svg>
         <h1 style={{ fontSize: 60 }}>{t.finale}</h1>
-      </motion.div>
+      </div>
 
       <div className="tv-finale">
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, position: "relative" }}>
@@ -81,19 +78,14 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
                 return (
                   <Fx key={p.nickname} className="stump-column" moves={[{ at: delay, dur: 0.55, ease: "cubic-bezier(0.2, 0.9, 0.3, 1.1)", frames: [{ transform: `translateY(${height}px)` }, { transform: "none" }] }]}>
                     {place === 0 && (
-                      <motion.div initial={{ y: -120, rotate: -30, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ delay: delay + 1.2, type: "spring", stiffness: 260, damping: 13 }}>
+                      <Fx moves={[{ at: delay + 1.2, dur: 0.5, ease: "cubic-bezier(0.3, 1.5, 0.6, 1)", frames: [{ transform: "translateY(-120px) rotate(-30deg)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }] }]}>
                         <Crown size={70} />
-                      </motion.div>
+                      </Fx>
                     )}
                     {/* climbs up onto the stump */}
-                    <motion.div
-                      style={{ originY: 1, marginBottom: -16, position: "relative", zIndex: 1 }}
-                      initial={{ y: 70, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      transition={{ y: { delay: delay + 0.5, type: "spring", stiffness: 260, damping: 15 }, opacity: { delay: delay + 0.5, duration: 0.15 } }}
-                    >
+                    <Fx style={{ marginBottom: -16, position: "relative", zIndex: 1 }} moves={[{ at: delay + 0.5, dur: 0.45, ease: "cubic-bezier(0.3, 1.5, 0.6, 1)", frames: [{ transform: "translateY(70px)", opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }] }]}>
                       {c && <Critter kind={c.critter} color={c.color} size={size} />}
-                    </motion.div>
+                    </Fx>
                     <div className="stump" style={{ height }}>
                       <span className="stump-top" />
                       <div className="stump-sign" style={{ borderTopColor: bg }}>
@@ -109,7 +101,7 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
           </div>
 
           {rest.length > 0 && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.2 }} style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
+            <div className="fade" style={{ animationDelay: "3.2s", display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
               {rest.map((p, i) => {
                 const c = cast.get(p.nickname);
                 return (
@@ -120,23 +112,20 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
                   </span>
                 );
               })}
-            </motion.div>
+            </div>
           )}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {awards.length > 0 && <motion.strong initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3 }} style={{ fontSize: 26 }}>{t.awards}</motion.strong>}
+          {awards.length > 0 && <strong className="fade" style={{ animationDelay: "3s", fontSize: 26 }}>{t.awards}</strong>}
           {awards.map((a, i) => {
             const c = cast.get(a.nickname);
             const ic = AWARD_ICON[a.key];
             return (
-              <motion.div
+              <div
                 key={a.key}
-                className="panel"
-                initial={{ x: 80, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                transition={{ delay: 3.2 + i * 0.4, type: "spring", stiffness: 260, damping: 20 }}
-                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: "10px 18px", borderLeft: `7px solid ${ic.tier ? tierColor(ic.tier) : "var(--t1)"}` }}
+                className="panel slide"
+                style={{ "--from": "80px", animationDelay: `${3.2 + i * 0.4}s`, flexDirection: "row", alignItems: "center", gap: 14, padding: "10px 18px", borderLeft: `7px solid ${ic.tier ? tierColor(ic.tier) : "var(--t1)"}` } as React.CSSProperties}
               >
                 <RouteSign outcome={ic.outcome} tier={ic.tier} size={42} animate={false} />
                 <div style={{ flex: 1 }}>
@@ -145,12 +134,12 @@ export function TvFinale({ t, rows, cast, onPlayAgain }: { t: Dict; rows: Player
                 </div>
                 <span className="display" style={{ fontSize: 22, fontWeight: 600 }}>{a.nickname}</span>
                 {c && <Critter kind={c.critter} color={c.color} size={62} />}
-              </motion.div>
+              </div>
             );
           })}
-          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 5 }} onClick={onPlayAgain} style={{ fontSize: 24, padding: 18, marginTop: 4 }}>
+          <button className="fade" onClick={onPlayAgain} style={{ animationDelay: "5s", fontSize: 24, padding: 18, marginTop: 4 }}>
             {t.playAgain}
-          </motion.button>
+          </button>
         </div>
       </div>
     </div>
@@ -185,10 +174,10 @@ export function PhoneFinale({ t, lang, rows, me, cast }: { t: Dict; lang: Lang; 
       {place === 1 && <Confetti count={50} />}
       <div className="panel" style={{ alignItems: "center", textAlign: "center", gap: 6 }}>
         <span className="muted">{t.finale}</span>
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 12 }} className="display" style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 72, fontWeight: 700, lineHeight: 1, color: place === 1 ? "var(--t5)" : "var(--text)" }}>
+        <div className="display pop" style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 72, fontWeight: 700, lineHeight: 1, color: place === 1 ? "var(--t5)" : "var(--text)" }}>
           {place === 1 && <Crown size={64} />}
           {place}
-        </motion.div>
+        </div>
         <span>{t.youPlaced(place, rows.length)}</span>
         {c && (
           <div className="bobbing">
@@ -201,32 +190,32 @@ export function PhoneFinale({ t, lang, rows, me, cast }: { t: Dict; lang: Lang; 
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         {stats.map(([label, n, color], i) => (
-          <motion.div key={label} className="panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.1 }} style={{ gap: 2, padding: 14, borderLeft: `5px solid ${color}` }}>
+          <div key={label} className="panel rise" style={{ animationDelay: `${0.3 + i * 0.1}s`, gap: 2, padding: 14, borderLeft: `5px solid ${color}` }}>
             <span className="display" style={{ fontSize: 32, fontWeight: 700 }}>{n}</span>
             <span className="muted small">{label}</span>
-          </motion.div>
+          </div>
         ))}
       </div>
 
       {mine.best && (
-        <motion.div className="panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <div className="panel fade" style={{ animationDelay: "0.8s", flexDirection: "row", alignItems: "center", gap: 12 }}>
           <RouteSign outcome="scored" tier={mine.best.tier} size={46} />
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
             <span className="muted small">{t.bestAnswer}{mine.best.prompt ? ` · ${mine.best.prompt}` : ""}</span>
             <strong style={{ fontSize: 22 }}>{mine.best.answer}</strong>
           </div>
           <strong style={{ color: tierColor(mine.best.tier) }}>+{mine.best.points}</strong>
-        </motion.div>
+        </div>
       )}
 
       {myAwards.map((a) => (
-        <motion.div key={a.key} className="panel" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1, type: "spring" }} style={{ flexDirection: "row", alignItems: "center", gap: 12, background: "#fff6dc" }}>
+        <div key={a.key} className="panel pop" style={{ animationDelay: "1s", flexDirection: "row", alignItems: "center", gap: 12, background: "#fff6dc" }}>
           <RouteSign outcome={AWARD_ICON[a.key].outcome} tier={AWARD_ICON[a.key].tier} size={40} animate={false} />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <strong>{t.award[a.key].title}</strong>
             <span className="muted small">{t.award[a.key].line(a.value)}</span>
           </div>
-        </motion.div>
+        </div>
       ))}
     </div>
   );

@@ -1,10 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
 import { memo, useEffect, useId, useState } from "react";
 import { CountUp, tierColor } from "@/components/anim";
 import { RouteSign } from "@/components/icons";
-import { Fx, Region, Smoke, Sprite, to, type Box } from "@/components/Stage";
+import { Fx, Region, Smoke, Sprite, Swap, scamper, to, useFlip, type Box } from "@/components/Stage";
 import { H, INK, W, ground, ridge } from "@/lib/terrain";
 import { Critter, CritterG, type CritterKind } from "@/components/Critters";
 import { rnd } from "@/lib/rnd";
@@ -136,26 +135,6 @@ const sizeFor = (n: number) => (n > 8 ? 0.72 : n > 5 ? 0.86 : 0.98);
 /** Kilometres from home to Grandma's. The same all game, unless someone is so good that they'd run past the house. */
 export const goalOf = (all: Walker[], rounds: number) => Math.max(rounds * 50, ...all.map((w) => w.to));
 
-/** A single player's trip so far, for solo games: what stands in the forest, and the latest answer's way through it. */
-export function soloTrip(answers: { tier: number | null; points: number }[], max: number, play: boolean) {
-  const at = (km: number) => X0 + (Math.min(km, max) / max) * (X1 - X0);
-  const made: Built[] = [];
-  const built: { tier: 4 | 5; pts: P[] }[] = [];
-  let km = 0;
-  let trip: (Omit<Trip, "w"> & { path: P[] }) | null = null;
-  answers.forEach((a, i) => {
-    const x0 = at(km);
-    const x1 = at((km += a.points));
-    const tier = a.points > 0 ? a.tier ?? 1 : 0;
-    const depth = tier === 5 ? depthFor(made, x0, x1) : 0;
-    const pts = route({ x: x0, side: 0 }, { x: x1, side: 0 }, tier, depth);
-    if (play && i === answers.length - 1) trip = { tier, at: 0.35 + LEAD[tier], dur: RUN[tier], pts, depth, path: paced(pts, tier) };
-    else if (tier === 4 || tier === 5) built.push({ tier, pts });
-    if (tier === 4 || tier === 5) made.push({ tier, x0, x1, depth, color: "" });
-  });
-  return { trip: trip as (Omit<Trip, "w"> & { path: P[] }) | null, built, x: at(km) };
-}
-
 export type Journey = ReturnType<typeof plan>;
 export const journey = plan;
 
@@ -280,7 +259,7 @@ function Tag({ name, s, n, high }: { name: string; s: number; n: number; high: b
 }
 
 /** A little wooden sign in the earth under each house. */
-export function Board({ x, y, text }: { x: number; y: number; text: string }) {
+function Board({ x, y, text }: { x: number; y: number; text: string }) {
   const w = text.length * 10.5 + 26;
   return (
     <g transform={`translate(${x} ${y}) rotate(-2)`}>
@@ -292,7 +271,7 @@ export function Board({ x, y, text }: { x: number; y: number; text: string }) {
 }
 
 /** Marks who made an old shortcut, in their scarf colour. */
-export const Flag = ({ x, color }: { x: number; color: string }) => (
+const Flag = ({ x, color }: { x: number; color: string }) => (
   <g transform={`translate(${x} ${ground(x) - 14})`}>
     <path d="M0 6 V-28" stroke="#5a3d28" strokeWidth="3" strokeLinecap="round" />
     <path d="M1 -28 Q10 -32 21 -25 Q13 -21 20 -14 Q10 -17 1 -13 Z" fill={color} />
@@ -312,11 +291,6 @@ function paced(pts: P[], tier: number): P[] {
   });
 }
 
-/** Paws, not leaps: a few steps' worth of bobbing for a drawing `tall` units high. */
-export const scamper = (steps: number, tilt: number, tall = BODY[3]): Keyframe[] =>
-  Array.from({ length: steps * 2 + 1 }, (_, k) => ({
-    transform: `translateY(${k % 2 ? ((-5 / tall) * 100).toFixed(2) : 0}%) rotate(${k === 0 || k === steps * 2 ? 0 : tilt + (k % 2 ? -4 : 4)}deg)`,
-  }));
 const fade = (...o: number[]): Keyframe[] => o.map((opacity) => ({ opacity }));
 
 function Traveller({ trip: { w, tier, at, dur, pts }, s, n, behind = false, homeAt }: { trip: Trip; s: number; n: number; behind?: boolean; homeAt?: number }) {
@@ -390,7 +364,7 @@ const under = (dy: number) => `${line(Array.from({ length: 75 }, (_, i) => ({ x:
  * burrows are half filled in, and the road has grown back over them. Drawn wall
  * by wall rather than one by one, so where two meet they open into each other.
  */
-export const Standing = memo(function Standing({ box, old, labels }: { box: Box; old: { tier: 4 | 5; pts: P[]; color: string }[]; labels: { start: string; finish: string } }) {
+const Standing = memo(function Standing({ box, old, labels }: { box: Box; old: { tier: 4 | 5; pts: P[]; color: string }[]; labels: { start: string; finish: string } }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const burrows = old.filter((b) => b.tier === 5);
   return (
@@ -414,7 +388,7 @@ export const Standing = memo(function Standing({ box, old, labels }: { box: Box;
  * from left to right just ahead of the runner: the window slides one way and the
  * drawing the other, so the tunnel itself stands still.
  */
-export function Tunnel({ box, trip: t, s }: { box: Box; trip: Omit<Trip, "w">; s: number }) {
+function Tunnel({ box, trip: t, s }: { box: Box; trip: Omit<Trip, "w">; s: number }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const up = -24 * s;
   const wide = 60 * s;
@@ -482,7 +456,7 @@ function heightAt(pts: P[], x: number) {
 }
 
 /** A rope bridge hung from the trees. */
-export function RopeBridge({ pts }: { pts: P[] }) {
+function RopeBridge({ pts }: { pts: P[] }) {
   return (
     <g fill="none" strokeLinecap="round">
       <Ropes pts={pts} />
@@ -518,7 +492,7 @@ const Planks = ({ pts, from, to: last }: { pts: P[]; from: number; to: number })
 );
 
 /** The same bridge putting itself together: ropes first, then the planks drop in, a few at a time. */
-export function NewBridge({ box, pts, at }: { box: Box; pts: P[]; at: number }) {
+function NewBridge({ box, pts, at }: { box: Box; pts: P[]; at: number }) {
   const drop = (u: number, box2: Box): { at: number; dur: number; ease: string; frames: Keyframe[] }[] => [{ at: at + u * 0.55, dur: 0.22, ease: "ease-out", frames: [{ opacity: 0, transform: to(box2, 0, -26) }, { opacity: 1, transform: to(box2, 0, 0) }] }];
   const here: Box = { x: 0, y: 0, w: box.w, h: box.h };
   const area = (part: P[], above: number): Box => {
@@ -546,19 +520,20 @@ export function Ranks({ all, done }: { all: Walker[]; done: boolean }) {
   const km = (w: Walker) => (done ? w.to : w.from);
   const sorted = [...all].sort((a, b) => km(b) - km(a) || b.from - a.from || (a.nickname < b.nickname ? -1 : 1));
   const crowd = all.length > 8;
+  const row = useFlip<HTMLDivElement>();
   return (
-    <div style={{ display: "flex", justifyContent: "center", gap: crowd ? 6 : 12 }}>
+    <div ref={row} style={{ display: "flex", justifyContent: "center", gap: crowd ? 6 : 12 }}>
       {sorted.map((w) => {
         const place = 1 + all.filter((o) => km(o) > km(w)).length;
         return (
-          <motion.div key={w.nickname} layout transition={{ type: "spring", stiffness: 200, damping: 24 }} className="rank" style={{ borderColor: done && place === 1 && w.to > 0 ? "#f3a531" : undefined, padding: crowd ? "6px 8px" : "8px 16px", gap: crowd ? 4 : 10 }}>
+          <div key={w.nickname} data-flip={w.nickname} className="rank" style={{ borderColor: done && place === 1 && w.to > 0 ? "#f3a531" : undefined, padding: crowd ? "6px 8px" : "8px 16px", gap: crowd ? 4 : 10 }}>
             <span className="display" style={{ fontSize: crowd ? 18 : 24, fontWeight: 700 }}>{place}</span>
             <Critter kind={w.critter} color={w.color} size={crowd ? 32 : 46} />
             <span style={{ minWidth: 0, lineHeight: 1.15 }}>
               <span className="muted" style={{ display: "block", fontSize: crowd ? 14 : 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.nickname}</span>
               <strong className="display" style={{ fontSize: crowd ? 19 : 25, whiteSpace: "nowrap" }}><CountUp value={km(w)} from={w.from} />{!crowd && " km"}</strong>
             </span>
-          </motion.div>
+          </div>
         );
       })}
     </div>
@@ -568,12 +543,10 @@ export function Ranks({ all, done }: { all: Walker[]; done: boolean }) {
 /** The headline above the map: which way this group is going. */
 export function LegTitle({ leg, idle, ways }: { leg: { tier: number; names: string[] } | null; idle: string; ways: string[] }) {
   return (
-    <AnimatePresence mode="wait">
-      <motion.div key={leg?.tier ?? "idle"} initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.18 }} className="plate" style={{ gap: 16 }}>
+    <Swap id={leg ? `${leg.tier}` : idle} leave={0.15} className="plate slide" style={{ gap: 16, animationDuration: "0.2s" }}>
         {leg && <RouteSign outcome="scored" tier={leg.tier} size={48} animate={false} />}
         <h2 style={{ fontSize: 34, whiteSpace: "nowrap", color: leg ? tierColor(leg.tier) : undefined }}>{leg ? ways[leg.tier - 1] : idle}</h2>
         {leg && <span className="muted" style={{ fontSize: 24, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{leg.names.join(", ")}</span>}
-      </motion.div>
-    </AnimatePresence>
+    </Swap>
   );
 }

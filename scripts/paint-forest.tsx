@@ -39,7 +39,7 @@ async function paint(file: string, art: ReactNode, box: [number, number, number,
 async function main() {
   await paint("forest-wide.webp", wild, [326, 0, 860, 484], 1920, 72); // behind every page, landscape
   await paint("forest-tall.webp", wild, [560, 0, 250, 500], 900, 72); // behind every page, phones
-  await paint("forest-strip.webp", <>{back}{near}</>, [0, 180, W, H - 230], 2960, 76); // the solo trip
+  await paint("forest-strip.webp", <>{back}{near}</>, [0, 180, W, H - 230], 1080, 72); // the race on the front page
   // The TV map in two layers, so animals on the ridge can pass behind the big trees.
   await paint("map-back.webp", back, [0, 6, W, H - 12], 2220, 78);
   await paint("map-near.webp", <>{near}<Front /></>, [0, 6, W, H - 12], 2220, 80);
