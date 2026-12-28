@@ -61,7 +61,9 @@ Note: the production database was migrated through the Supabase connector, so it
 
 ## Content and repetition (Dec 2026)
 
-- 218 live prompts across 12 categories (countries, capitals, places, nature, food, fashion, brands, arts, myths, science, sport, languages).
+- 289 live questions in 21 categories. The six newest are history, books, home, games, life and travel.
+- Every round draws a category first and then one of its questions, so small categories come up as often as big ones.
+- The answers to the 49 questions of 28 December 2026 are only in the production database, not in this repository.
 - Hand-written EN/PT/IT lists live in `content/lists_data.py` and `content/lists_brands.py`; `content/build_extra_seed.py` turns them into a JSON payload with
   wordfreq familiarity and warns about clashing names. `public.dc_import_lists(jsonb)` upserts a payload and rebuilds prompts.
 - Rounds avoid repeats for everyone at the table and never use the same category twice in a row.
