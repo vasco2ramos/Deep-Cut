@@ -13,6 +13,7 @@ import { Critter } from "@/components/Critters";
 import { TvFinale } from "@/components/Finale";
 import { OwlChecking } from "@/components/SecondLook";
 import { OwlShow, scoresBefore } from "@/components/OwlShow";
+import { Race, race } from "@/components/Race";
 import { getLang, hostSecret, owlShow, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook, type Verdict } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Lang } from "@/lib/i18n";
 import { byName, castOf } from "@/lib/cast";
@@ -243,9 +244,8 @@ function rememberBuilt(code: string, round: number, built: Built[]) {
   }
 }
 
-/** Someone new in front, or home at last. */
-function headline(t: Dict, all: Walker[], winners: string[]) {
-  if (winners.length) return t.madeItHome(winners.join(" & "));
+/** Someone new in front. Nobody gets home on the map of the last round: the owl may still move people. */
+function headline(t: Dict, all: Walker[]) {
   const best = (km: (w: Walker) => number) => {
     const top = Math.max(...all.map(km));
     return top > 0 ? all.filter((w) => km(w) === top).map((w) => w.nickname) : [];
@@ -406,7 +406,6 @@ function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state:
       if (!on) return;
       setRows(summary);
       setVerdicts(judged);
-      if (!judged.length) setPodium(true);
     });
     return () => {
       on = false;
@@ -424,17 +423,38 @@ function HostFinale({ t, state, look, announce, onPlayAgain }: { t: Dict; state:
   }, [podium, announce]);
 
   const cast = castOf(state.players);
-  const before = useMemo(() => scoresBefore(rows ?? [], verdicts ?? []), [rows, verdicts]);
   if (!rows || !verdicts) return <OwlChecking t={t} />;
+  const rounds = state.room.rounds_total;
+  const built = builtBefore(code, rounds + 1);
+  const toPodium = () => setPodium(true);
   return (
     <AnimatePresence mode="wait">
       {podium ? (
         <motion.div key="podium" {...fade}><TvFinale t={t} rows={rows} cast={cast} onPlayAgain={onPlayAgain} /></motion.div>
+      ) : verdicts.length ? (
+        <motion.div key="show" exit={{ opacity: 0 }}>
+          <OwlShow t={t} rows={verdicts} before={scoresBefore(rows, verdicts)} final={new Map(rows.map((r) => [r.nickname, r.score]))} cast={cast} lang={state.room.lang} built={built} rounds={rounds} onDone={toPodium} />
+        </motion.div>
       ) : (
-        <motion.div key="show" exit={{ opacity: 0 }}><OwlShow rows={verdicts} before={before} cast={cast} lang={state.room.lang} onDone={() => setPodium(true)} /></motion.div>
+        <motion.div key="home" {...fade}><Homecoming t={t} rows={rows} cast={cast} built={built} rounds={rounds} onDone={toPodium} /></motion.div>
       )}
     </AnimatePresence>
   );
+}
+
+/** Nothing for the owl to judge: the winner goes straight home. */
+function Homecoming({ t, rows, cast, built, rounds, onDone }: { t: Dict; rows: PlayerSummary[]; cast: ReturnType<typeof castOf>; built: Built[]; rounds: number; onDone: () => void }) {
+  const [data] = useState(() => {
+    const all = rows.filter((r) => cast.has(r.nickname)).sort((a, b) => byName(a.nickname, b.nickname)).map((r): Walker => ({ nickname: r.nickname, ...cast.get(r.nickname)!, from: r.score, to: r.score }));
+    return race(all, goalOf(all, rounds), built, true);
+  });
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const id = setTimeout(() => done.current(), (data.trip.end + 1.4) * 1000);
+    return () => clearTimeout(id);
+  }, [data]);
+  return <Race data={data} t={t} before={t.finalScores} after={data.trip.winners.length ? t.madeItHome(data.trip.winners.join(" & ")) : t.finalScores} />;
 }
 
 const isDeep = (r?: RevealRow) => !!r && r.outcome === "scored" && r.tier === 5;
@@ -482,7 +502,7 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
   const walkers = walkersOf(state, true);
   const goal = goalOf(walkers, state.room.rounds_total);
   const past = useMemo(() => builtBefore(state.room.code, state.round!.n), [state.room.code, state.round]);
-  const trip = journey(walkers, goal, past, last);
+  const trip = journey(walkers, goal, past, false);
   const { leg, arrived, done } = useLeg(trip, stage === "woods");
   useEffect(() => {
     if (stage === "woods") rememberBuilt(state.room.code, state.round!.n, trip.built.slice(past.length));
@@ -513,8 +533,8 @@ function Reveal({ t, state, last, onNext }: { t: Dict; state: RoomState; last: b
         <>
           {burst > 0 && <Confetti key={burst} count={40} spread={900} />}
           <div className="row">
-            <LegTitle leg={leg} idle={(arrived && headline(t, walkers, trip.winners)) || (last ? t.finalScores : t.scores)} ways={t.ways} />
-            <NextButton seconds={Math.ceil(trip.end) + (last ? 5 : 7)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
+            <LegTitle leg={leg} idle={arrived ? (last ? t.lastWord : headline(t, walkers) ?? t.scores) : t.scores} ways={t.ways} />
+            <NextButton seconds={Math.ceil(trip.end) + (last ? 4 : 7)} label={last ? t.seeFinale : t.nextRound} onNext={onNext} />
           </div>
           <div className="woods">
             <Woods

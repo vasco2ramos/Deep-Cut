@@ -5,12 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Confetti, tierColor } from "@/components/anim";
 import { Critter } from "@/components/Critters";
+import { Race, race, type RaceData } from "@/components/Race";
 import { Fx, type Move } from "@/components/Stage";
+import { type Built, goalOf, type Walker } from "@/components/Woods";
 import { RouteSign } from "@/components/icons";
 import { sound } from "@/lib/audio";
 import { byName, type Cast } from "@/lib/cast";
 import type { Verdict } from "@/lib/client";
-import type { Lang } from "@/lib/i18n";
+import type { Dict, Lang } from "@/lib/i18n";
 import { OWL } from "@/lib/owlLines";
 import { rnd } from "@/lib/rnd";
 
@@ -18,6 +20,8 @@ import { rnd } from "@/lib/rnd";
  * The end-of-game show. The answers nobody could place go on stage one by one:
  * the owl reads it out, the drums roll, and the animal is either paid or dropped
  * through the trapdoor. Rejected and accepted ones alternate, the biggest win is last.
+ * Whoever is paid then travels on over the same map as in the game, and only when
+ * the owl is through does the winner walk into Grandma's house.
  * All movement is position and opacity on its own layer, so it stays smooth on a TV.
  */
 
@@ -31,8 +35,9 @@ const INTRO = 3.6;
 const DRUMS = 1.5; // when the drumroll starts
 const VERDICT = 3.3;
 const FAKE = 1.5; // extra time for a false "no"
-const HOLD: Record<Kind, number> = { yes: 2.7, no: 3.1, twins: 3 };
+const HOLD: Record<Kind, number> = { yes: 2.1, no: 3.1, twins: 3 };
 const QUICK_ONE = 0.75;
+const CLOSE = 1.6; // how long the winner enjoys the doorstep before the curtain
 
 const fill = (line: string, name: string, answer: string) => line.replaceAll("{name}", name).replaceAll("{answer}", answer);
 
@@ -97,12 +102,50 @@ export function programme(rows: Verdict[], before: Map<string, number>, lang: La
   return { quick, cases };
 }
 
-type Step = { type: "intro" } | { type: "quick" } | { type: "case"; i: number } | { type: "outro" };
+/** Every trip over the map: one for each win, then the winner's walk home with anything that wasn't on stage. */
+function trips(rows: Verdict[], cases: Case[], before: Map<string, number>, final: Map<string, number>, cast: Cast, built: Built[], rounds: number) {
+  const km = new Map(before);
+  const everyone = [...final.keys()].filter((n) => cast.has(n)).sort(byName);
+  const move = (to: Map<string, number>, tier: (name: string) => number | null): Walker[] =>
+    everyone.map((nickname) => ({ nickname, ...cast.get(nickname)!, from: km.get(nickname) ?? 0, to: to.get(nickname) ?? 0, tier: tier(nickname) }));
+  const goal = goalOf(move(final, () => null), rounds);
+  let past = built;
+  const go = (to: Map<string, number>, tier: (name: string) => number | null, home = false) => {
+    const data = race(move(to, tier), goal, past, home);
+    past = data.trip.built;
+    to.forEach((v, k) => km.set(k, v));
+    return data;
+  };
+  const wins = cases.map((c): RaceData | null => {
+    if (c.kind !== "yes") return null;
+    const [name] = c.players;
+    return go(new Map(km).set(name, (km.get(name) ?? 0) + c.points), (n) => (n === name ? c.tier : null));
+  });
+  const best = (name: string) => Math.max(1, ...rows.filter((r) => r.nickname === name && r.outcome === "scored").map((r) => r.tier ?? 1));
+  return { wins, home: go(new Map(final), best, true) };
+}
 
-export function OwlShow({ rows, before, cast, lang, onDone }: { rows: Verdict[]; before: Map<string, number>; cast: Cast; lang: Lang; onDone: () => void }) {
+type Step = { type: "intro" } | { type: "quick" } | { type: "case"; i: number } | { type: "race"; i: number } | { type: "outro" } | { type: "home" };
+
+type Props = { t: Dict; rows: Verdict[]; before: Map<string, number>; final: Map<string, number>; cast: Cast; lang: Lang; built: Built[]; rounds: number; onDone: () => void };
+
+export function OwlShow({ t, rows, before, final, cast, lang, built, rounds, onDone }: Props) {
   const L = OWL[lang];
-  const { quick, cases } = useMemo(() => programme(rows, before, lang), [rows, before, lang]);
-  const steps = useMemo<Step[]>(() => [{ type: "intro" }, ...(quick.length ? [{ type: "quick" } as Step] : []), ...cases.map((_, i): Step => ({ type: "case", i })), { type: "outro" }], [quick, cases]);
+  // Decided once, when the curtain goes up. Someone leaving or a refresh doesn't change the programme.
+  const [{ quick, cases, wins, home }] = useState(() => {
+    const p = programme(rows, before, lang);
+    return { ...p, ...trips(rows, p.cases, before, final, cast, built, rounds) };
+  });
+  const steps = useMemo<Step[]>(
+    () => [
+      { type: "intro" },
+      ...(quick.length ? [{ type: "quick" } as Step] : []),
+      ...cases.flatMap((c, i): Step[] => (c.kind === "yes" ? [{ type: "case", i }, { type: "race", i }] : [{ type: "case", i }])),
+      { type: "outro" },
+      { type: "home" },
+    ],
+    [quick, cases],
+  );
   const [at, setAt] = useState(0);
   const done = useRef(onDone);
   done.current = onDone;
@@ -115,12 +158,20 @@ export function OwlShow({ rows, before, cast, lang, onDone }: { rows: Verdict[];
   }, []);
 
   useEffect(() => {
-    const c = step.type === "case" ? cases[step.i] : null;
-    const secs = c ? VERDICT + (c.fake ? FAKE : 0) + HOLD[c.kind] + (c.tier === 5 && c.kind === "yes" ? 0.8 : 0) : step.type === "intro" ? INTRO : step.type === "quick" ? 2 + quick.length * QUICK_ONE : 2.4;
-    const id = setTimeout(() => (at + 1 < steps.length ? setAt(at + 1) : done.current()), secs * 1000);
+    const secs = () => {
+      if (step.type === "intro") return INTRO;
+      if (step.type === "quick") return 2 + quick.length * QUICK_ONE;
+      if (step.type === "race") return wins[step.i]!.trip.end + 1.9;
+      if (step.type === "outro") return 2.4;
+      if (step.type === "home") return home.trip.end + CLOSE + 0.9;
+      const c = cases[step.i];
+      return VERDICT + (c.fake ? FAKE : 0) + HOLD[c.kind] + (c.tier === 5 && c.kind === "yes" ? 0.8 : 0);
+    };
+    const id = setTimeout(() => (at + 1 < steps.length ? setAt(at + 1) : done.current()), secs() * 1000);
     return () => clearTimeout(id);
-  }, [at, step, steps, cases, quick]);
+  }, [at, step, steps, cases, quick, wins, home]);
 
+  const paid = step.type === "race" ? cases[step.i] : null;
   // Straight under the TV screen, so nothing that fades or slides around it moves the stage.
   return createPortal(
     <div className="owl-show">
@@ -129,12 +180,27 @@ export function OwlShow({ rows, before, cast, lang, onDone }: { rows: Verdict[];
       {step.type === "intro" && <Scene key="intro" mood="talk" says={L.intro(rows.length)} enter />}
       {step.type === "quick" && <Quick key="quick" rows={quick} says={L.quick} cast={cast} />}
       {step.type === "case" && <CaseScene key={`c${step.i}`} c={cases[step.i]} cast={cast} lang={lang} />}
+      {paid && (
+        <Screen key={`r${at}`}>
+          <Race data={wins[(step as { i: number }).i]!} t={t} before={`${paid.players[0]}: +${paid.points} km`} after={paid.climb?.[1] === 1 ? t.takesTheLead(paid.players[0]) : paid.climb ? `${paid.players[0]}: ${L.climbs(...paid.climb)}` : `${paid.players[0]}: +${paid.points} km`} />
+        </Screen>
+      )}
       {step.type === "outro" && <Scene key="outro" mood="cheer" says={L.outro} />}
-      <Curtains key={step.type === "outro" ? "close" : "open"} close={step.type === "outro"} />
+      {step.type === "home" && (
+        <Screen key="home">
+          <Race data={home} t={t} before={t.finalScores} after={home.trip.winners.length ? t.madeItHome(home.trip.winners.join(" & ")) : t.finalScores} />
+        </Screen>
+      )}
+      <Curtains key={step.type === "home" ? "close" : "open"} close={step.type === "home" ? home.trip.end + CLOSE : undefined} />
       <button className="ghost owl-skip" onClick={() => done.current()}>{L.skip}</button>
     </div>,
     document.querySelector(".tv") ?? document.body,
   );
+}
+
+/** The map comes down over the stage like scenery. */
+function Screen({ children }: { children: React.ReactNode }) {
+  return <Fx className="owl-screen" moves={[{ dur: 0.45, ease: "cubic-bezier(0.2, 0.9, 0.3, 1)", frames: [{ transform: "translateY(-900px)" }, { transform: "none" }] }]}>{children}</Fx>;
 }
 
 /** The host on its stump with whatever it is saying. */
@@ -241,11 +307,6 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
           {over && c.kind === "yes" && <Confetti count={c.tier === 5 ? 70 : 36} spread={c.tier === 5 ? 1000 : 640} />}
           {over && c.kind === "no" && <Bye />}
         </div>
-        {over && c.climb && (
-          <motion.div className="owl-climb" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.9, type: "spring", stiffness: 300, damping: 16 }}>
-            {c.climb[1] === 1 ? L.leads : L.climbs(...c.climb)}
-          </motion.div>
-        )}
       </div>
     </Scene>
   );
@@ -368,12 +429,12 @@ function Marquee({ text }: { text: string }) {
 }
 
 /** Red velvet. Opens the show, and closes it so the podium can be set up behind. */
-function Curtains({ close }: { close: boolean }) {
+function Curtains({ close }: { close?: number }) {
   return (
     <>
       {[-90, 90].map((x) => {
         const away = { transform: `translateX(${x}%)` }, shut = { transform: "none" };
-        return <Fx key={x} className="owl-curtain" style={x < 0 ? { left: 0 } : { right: 0 }} moves={[{ at: close ? 1.3 : 0.45, dur: close ? 0.8 : 1.1, ease: "cubic-bezier(0.6, 0, 0.3, 1)", frames: close ? [away, shut] : [shut, away] }]} />;
+        return <Fx key={x} className="owl-curtain" style={x < 0 ? { left: 0 } : { right: 0 }} moves={[{ at: close ?? 0.45, dur: close ? 0.8 : 1.1, ease: "cubic-bezier(0.6, 0, 0.3, 1)", frames: close ? [away, shut] : [shut, away] }]} />;
       })}
     </>
   );

@@ -10,7 +10,7 @@ export const LANG_LABELS: Record<Lang, string> = {
 // Tier 1 (most common, 10 pts) .. tier 5 (rarest, 100 pts)
 export const TIER_POINTS = [10, 25, 50, 75, 100];
 
-type Dict = {
+export type Dict = {
   tagline: string;
   playDaily: string;
   party: string;
@@ -74,6 +74,7 @@ type Dict = {
   traveled: (n: number, max: number) => string;
   takesTheLead: (name: string) => string;
   madeItHome: (name: string) => string;
+  lastWord: string;
   ways: string[]; // what each rarity looks like on the TV map
   startLabel: string;
   finish: string;
@@ -167,6 +168,7 @@ export const T: Record<Lang, Dict> = {
     traveled: (n, max) => `${n} of ${max} km`,
     takesTheLead: (n) => `${n} takes the lead!`,
     madeItHome: (n) => `${n} made it to Grandma's!`,
+    lastWord: "Almost home! But the owl has the last word…",
     ways: ["Slow and steady on the main road", "Trotting down the country lane", "A trail behind the trees!", "Someone found a bridge!", "Deep cut! A tunnel under the hills"],
     startLabel: "Home",
     finish: "Grandma's",
@@ -264,6 +266,7 @@ export const T: Record<Lang, Dict> = {
     traveled: (n, max) => `${n} de ${max} km`,
     takesTheLead: (n) => `${n} passa para a frente!`,
     madeItHome: (n) => `${n} chegou a casa da avó!`,
+    lastWord: "Quase em casa! Mas a coruja tem a última palavra…",
     ways: ["Devagar e sempre pela estrada", "A trote pelo caminho rural", "Um trilho por trás das árvores!", "Alguém encontrou uma ponte!", "Deep cut! Um túnel por baixo dos montes"],
     startLabel: "Casa",
     finish: "Avó",
@@ -361,6 +364,7 @@ export const T: Record<Lang, Dict> = {
     traveled: (n, max) => `${n} di ${max} km`,
     takesTheLead: (n) => `${n} passa in testa!`,
     madeItHome: (n) => `${n} a casa della nonna!`,
+    lastWord: "Quasi a casa! Ma l'ultima parola spetta al gufo…",
     ways: ["Piano piano sulla strada maestra", "Al trotto sul viottolo", "Un sentiero dietro gli alberi!", "Qualcuno ha trovato un ponte!", "Deep cut! Un tunnel sotto le colline"],
     startLabel: "Casa",
     finish: "Nonna",

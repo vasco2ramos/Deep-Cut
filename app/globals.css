@@ -303,7 +303,8 @@ input[type="text"]:focus { outline: none; border-color: var(--text); }
 .owl-players.falling .owl-name { display: none; }
 .owl-drop { position: absolute; width: 15px; height: 21px; border-radius: 50% 50% 50% 50% / 65% 65% 38% 38%; background: #8fd0f0; }
 .owl-flag { position: absolute; left: 50%; bottom: 44px; height: 130px; width: 90px; margin-left: -35px; overflow: hidden; display: flex; align-items: flex-end; }
-.owl-climb { position: absolute; right: 40px; bottom: 90px; padding: 10px 26px; border-radius: 999px; background: #e2b13c; color: #2b2118; font: 700 32px "Fredoka Variable", sans-serif; }
+.owl-screen { position: absolute; left: 112px; right: 112px; top: 138px; z-index: 5; }
+.owl-screen .muted { color: #75644f; }
 .owl-quick { position: absolute; left: 600px; right: 120px; top: 170px; display: grid; gap: 14px; z-index: 1; }
 .owl-quick.two { grid-template-columns: 1fr 1fr; }
 .owl-curtain { position: absolute; top: 0; bottom: 0; width: 51%; z-index: 6; background: repeating-linear-gradient(90deg, #7d1a14 0 26px, #a8281f 40px 58px, #c23a2e 66px, #7d1a14 92px); box-shadow: 0 0 40px rgba(0, 0, 0, 0.6); }

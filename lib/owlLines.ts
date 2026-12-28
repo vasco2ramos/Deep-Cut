@@ -18,7 +18,6 @@ type Lines = {
   stampNo: string;
   stampTwin: string;
   climbs: (from: number, to: number) => string;
-  leads: string;
   skip: string;
   and: string;
 };
@@ -56,7 +55,6 @@ export const OWL: Record<Lang, Lines> = {
     stampNo: "Nope!",
     stampTwin: "Same answer!",
     climbs: (from, to) => `Up from ${from} to ${to}!`,
-    leads: "New leader!",
     skip: "Skip the show",
     and: "and",
   },
@@ -92,7 +90,6 @@ export const OWL: Record<Lang, Lines> = {
     stampNo: "Nem pensar!",
     stampTwin: "Repetida!",
     climbs: (from, to) => `Sobe do ${from}.º para o ${to}.º!`,
-    leads: "Temos novo líder!",
     skip: "Saltar o programa",
     and: "e",
   },
@@ -128,7 +125,6 @@ export const OWL: Record<Lang, Lines> = {
     stampNo: "Ma va'!",
     stampTwin: "Doppione!",
     climbs: (from, to) => `Dal ${from}° al ${to}° posto!`,
-    leads: "Nuovo in testa!",
     skip: "Salta lo show",
     and: "e",
   },

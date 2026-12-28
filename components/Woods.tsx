@@ -73,8 +73,11 @@ const RUN = [0.6, 1.5, 1.6, 1.5, 1.6, 1.7]; // about the same time for ever more
 
 type Trip = { w: Walker; tier: number; at: number; dur: number; pts: P[]; depth: 0 | 1 };
 
-/** Everyone with the same kind of answer travels together; the rarest go last. */
-function plan(all: Walker[], goal: number, past: Built[], last: boolean) {
+/**
+ * Everyone with the same kind of answer travels together; the rarest go last.
+ * `last` sends whoever is in front into the house. `solo`: the rest just make room, nobody waits for them.
+ */
+function plan(all: Walker[], goal: number, past: Built[], last: boolean, solo = false) {
   const s = sizeFor(all.length);
   const before = spots(all, (w) => w.from, goal, s);
   const after = spots(all, (w) => w.to, goal, s);
@@ -91,9 +94,9 @@ function plan(all: Walker[], goal: number, past: Built[], last: boolean) {
       const b = after.get(w.nickname)!;
       const depth = tier === 5 ? depthFor(built, a.x, b.x) : 0;
       if (tier === 4 || tier === 5) built.push({ tier, x0: a.x, x1: b.x, depth, color: w.color });
-      trips.push({ w, tier, at: t + LEAD[tier] + k * 0.16, dur: RUN[tier], depth, pts: route(a, b, tier, depth) });
+      trips.push({ w, tier, at: t + LEAD[tier] + (solo && !tier ? 0 : k * 0.16), dur: RUN[tier], depth, pts: route(a, b, tier, depth) });
     });
-    t += LEAD[tier] + RUN[tier] + (group.length - 1) * 0.16 + (tier ? 0.45 : 0);
+    if (tier || !solo) t += LEAD[tier] + RUN[tier] + (group.length - 1) * 0.16 + (tier ? 0.45 : 0);
   }
   const best = Math.max(0, ...all.map((w) => w.to));
   const winners = last && best > 0 ? all.filter((w) => w.to === best).map((w) => w.nickname) : [];
