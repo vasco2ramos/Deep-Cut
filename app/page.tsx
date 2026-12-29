@@ -6,13 +6,14 @@ import { HomeRace } from "@/components/HomeRace";
 import { RouteSign } from "@/components/icons";
 import { Logo } from "@/components/Logo";
 import { LANGS, LANG_LABELS, T, TIER_POINTS, type Lang } from "@/lib/i18n";
-import { getLang, setLang } from "@/lib/local";
+import { getLang, setLang, speak } from "@/lib/local";
 
 const after = (i: number) => ({ animationDelay: `${0.05 + i * 0.06}s` });
 
 export default function Home() {
   const [lang, setLangState] = useState<Lang>("en");
   useEffect(() => setLangState(getLang()), []);
+  useEffect(() => speak(lang), [lang]);
   const t = T[lang];
 
   function pick(l: Lang) {

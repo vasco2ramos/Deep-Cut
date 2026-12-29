@@ -22,6 +22,11 @@ export function getLang(): Lang {
   return isLang(nav) ? nav : "en";
 }
 
+/** Tells the browser which language is on screen, so it has no reason to offer a translation. */
+export function speak(lang: Lang) {
+  document.documentElement.lang = lang;
+}
+
 export function setLang(lang: Lang) {
   store("dc.lang", lang);
 }

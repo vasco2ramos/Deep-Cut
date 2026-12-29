@@ -15,7 +15,7 @@ import { Race, race } from "@/components/Race";
 import { Swap, useFlip } from "@/components/Stage";
 import { hostSecret, owlShow, party, secondLook, type PlayerSummary, type RevealRow, type RoomState, type SecondLook, type Verdict } from "@/lib/client";
 import { LANGS, LANG_LABELS, T, type Dict, type Lang } from "@/lib/i18n";
-import { getLang } from "@/lib/local";
+import { getLang, speak } from "@/lib/local";
 import { byName, castOf } from "@/lib/cast";
 import { useRoom } from "@/lib/useRoom";
 import { sound } from "@/lib/audio";
@@ -40,6 +40,7 @@ function Host() {
   const tvScale = useTvScale();
 
   useEffect(() => setLang(getLang()), []);
+  useEffect(() => speak(lang), [lang]);
 
   async function create() {
     sound.unlock();
@@ -55,7 +56,7 @@ function Host() {
     }
   }
 
-  if (code) return <HostRoom code={code} />;
+  if (code) return <HostRoom key={code} code={code} />;
 
   const t = T[lang];
   return (
@@ -89,6 +90,10 @@ function HostRoom({ code }: { code: string }) {
   const [attempt, setAttempt] = useState(0);
   const [finaleReady, setFinaleReady] = useState(false);
   const t = T[state?.room.lang ?? "en"];
+  const spoken = state?.room.lang;
+  useEffect(() => {
+    if (spoken) speak(spoken);
+  }, [spoken]);
 
   async function act(fn: () => Promise<RoomState>): Promise<boolean> {
     try {

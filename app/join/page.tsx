@@ -10,7 +10,7 @@ import { LogoMark } from "@/components/Logo";
 import { SecondLookPanel } from "@/components/SecondLook";
 import { Swap } from "@/components/Stage";
 import { party, seeSecondLook, type PlayerSummary, type SecondLook } from "@/lib/client";
-import { getLang, setLang as saveLang, store } from "@/lib/local";
+import { getLang, setLang as saveLang, speak, store } from "@/lib/local";
 import { CRITTERS, CRITTER_NAMES, Critter } from "@/components/Critters";
 import { PhoneFinale } from "@/components/Finale";
 import { PLAYER_COLORS, castOf, type Cast } from "@/lib/cast";
@@ -41,9 +41,10 @@ function Join() {
   useEffect(() => {
     setLang(getLang());
     setName(remember("dc.nick"));
-    const c = (params.get("code") ?? remember("dc.room")).toUpperCase();
-    setCode(c);
+    // Only the code this page was opened with. A remembered one could be last game's, and that room may still be open.
+    setCode((params.get("code") ?? "").trim().toUpperCase().slice(0, 4));
   }, [params]);
+  useEffect(() => speak(lang), [lang]);
 
   async function join(e?: React.FormEvent) {
     e?.preventDefault();
@@ -55,7 +56,8 @@ function Join() {
       const nick = name.trim();
       await party.join(c, nick, lang);
       remember("dc.nick", nick);
-      remember("dc.room", c);
+      // Refreshing the phone comes back to this room.
+      window.history.replaceState(null, "", `/join?code=${c}`);
       saveLang(lang);
       setJoined(c);
     } catch (e) {
@@ -84,10 +86,12 @@ function Join() {
       <input
         type="text"
         value={code}
-        onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 4))}
+        onChange={(e) => setCode(e.target.value.replace(/[^a-z]/gi, "").toUpperCase().slice(0, 4))}
         placeholder="ABCD"
         autoCapitalize="characters"
         autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
         style={{ letterSpacing: 8, fontWeight: 800, textAlign: "center", fontSize: 32 }}
       />
       <label className="small muted">{t.yourName}</label>
