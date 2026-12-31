@@ -42,7 +42,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
       - name: Build the site against the local database
         run: npm run build
         env:
@@ -52,6 +51,7 @@ jobs:
         run: node tests/join.mjs
         env:
           DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          CHROME: /usr/bin/google-chrome # comes with the runner
 
   prod:
     name: Test suite against production (rolled back)
