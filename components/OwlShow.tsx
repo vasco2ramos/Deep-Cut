@@ -18,14 +18,14 @@ import { rnd } from "@/lib/rnd";
 /**
  * The end-of-game show. The answers nobody could place go on stage one by one:
  * the owl reads it out, the drums roll, and the animal is either paid or dropped
- * through the trapdoor. Rejected and accepted ones alternate, the biggest win is last.
+ * through the trapdoor. The order is drawn anew for every show, so it gives nothing away.
  * Whoever is paid then travels on over the same map as in the game, and only when
  * the owl is through does the winner walk into Grandma's house.
  * All movement is position and opacity on its own layer, so it stays smooth on a TV.
  */
 
 type Kind = "yes" | "no" | "twins";
-type Case = { kind: Kind; players: string[]; input: string; answer: string; question: string; tier: number; points: number; tease: string; line: string; fake: boolean; climb: [number, number] | null };
+type Case = { kind: Kind; players: string[]; input: string; answer: string; question: string; tier: number; points: number; tease: string; line: string; fake: "yes" | "no" | null; climb: [number, number] | null };
 type Mood = "talk" | "tense" | "cheer" | "shame";
 
 const FULL_NO = 3; // more rejections than this and the rest go in the quick round
@@ -33,15 +33,38 @@ const MOST = 8;
 const INTRO = 3.6;
 const DRUMS = 1.5; // when the drumroll starts
 const VERDICT = 3.3;
-const FAKE = 1.5; // extra time for a false "no"
+const FAKE = 1.5; // extra time for a false verdict
 const HOLD: Record<Kind, number> = { yes: 2.1, no: 3.1, twins: 3 };
 const QUICK_ONE = 0.75;
 const CLOSE = 1.6; // how long the winner enjoys the doorstep before the curtain
 
 const fill = (line: string, name: string, answer: string) => line.replaceAll("{name}", name).replaceAll("{answer}", answer);
 
+const one = <T,>(all: T[]): T | undefined => all[Math.floor(Math.random() * all.length)];
+const shuffled = <T,>(all: T[]) => all.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+
+/** Good and bad news in any order, without long rows of the same. The biggest win often comes last, but not always. */
+function mix(bad: Verdict[][], good: Verdict[][], biggest: Verdict[] | null): Verdict[][] {
+  const last = biggest && Math.random() < 0.6 ? [biggest] : [];
+  const rest = [...bad, ...good].filter((g) => g !== last[0]);
+  const row = (order: Verdict[][]) => {
+    let long = 0, now = 0;
+    order.forEach((g, i) => {
+      now = i && (g[0].outcome === "scored") === (order[i - 1][0].outcome === "scored") ? now + 1 : 1;
+      long = Math.max(long, now);
+    });
+    return long;
+  };
+  let best = [...shuffled(rest), ...last];
+  for (let tries = 0; tries < 30 && row(best) > 2; tries++) {
+    const next = [...shuffled(rest), ...last];
+    if (row(next) < row(best)) best = next;
+  }
+  return best;
+}
+
 /** Decides who goes on, in which order, and what the owl says. */
-export function programme(rows: Verdict[], before: Map<string, number>, lang: Lang): { quick: Verdict[]; cases: Case[] } {
+export function programme(rows: Verdict[], before: Map<string, number>, lang: Lang): { quick: Verdict[]; quickAt: number; cases: Case[] } {
   const L = OWL[lang];
   const no = rows.filter((r) => r.outcome === "no_match");
   // The longest answers are the funniest ones to read out.
@@ -56,20 +79,19 @@ export function programme(rows: Verdict[], before: Map<string, number>, lang: La
   }
   const wins = rows.filter((r) => r.outcome === "scored").sort((a, b) => a.points - b.points);
   const good: Verdict[][] = [...[...twins.values()], ...wins.map((w) => [w])].slice(-(MOST - onStage.size));
-  const bad = [...onStage].reverse().map((r) => [r]);
+  const bad = [...onStage].map((r) => [r]);
 
-  // Bad news and good news take turns; the best answer closes the show.
-  const order: Verdict[][] = [];
-  while (bad.length || good.length) {
-    if (bad.length && (bad.length >= good.length || order.length % 2 === 0)) order.push(bad.shift()!);
-    else order.push(good.shift()!);
-  }
-  const lastGood = order.findLastIndex((g) => g[0].outcome === "scored");
-  if (lastGood >= 0) order.push(...order.splice(lastGood, 1));
+  const biggest = wins.length ? good[good.length - 1] : null;
+  const order = mix(bad, good, biggest);
+  // One false "no" and one false "yes" at most, on anyone, and often none: nobody gets to relax.
+  const any = (kind: Verdict["outcome"], chance: number) => (Math.random() < chance ? one(order.filter((g) => g[0].outcome === kind)) : undefined);
+  const dread = any("scored", 0.6), cheat = any("no_match", 0.45);
 
   const score = new Map(before);
   const place = (name: string) => 1 + [...score.values()].filter((v) => v > (score.get(name) ?? 0)).length;
-  const picked = { yes: 0, no: 0, deep: 0 };
+  // The lines start somewhere else every time, so regulars don't know them in order.
+  const from = (lines: string[]) => Math.floor(Math.random() * lines.length);
+  const picked = { yes: from(L.yes), no: from(L.no), deep: from(L.deep), tease: from(L.tease) };
   const cases = order.map((group, i): Case => {
     const r = group[0];
     const kind: Kind = r.outcome === "scored" ? "yes" : r.outcome === "duplicate" ? "twins" : "no";
@@ -91,14 +113,13 @@ export function programme(rows: Verdict[], before: Map<string, number>, lang: La
       question: r.tv ?? "",
       tier: r.tier ?? 1,
       points: r.points,
-      tease: fill(L.tease[i % L.tease.length], name, r.input),
+      tease: fill(L.tease[(picked.tease + i) % L.tease.length], name, r.input),
       line: fill(line, name, r.answer ?? r.input),
-      // The last win is announced as a no first.
-      fake: kind === "yes" && i === order.length - 1 && order.length > 1,
+      fake: group === dread ? "no" : group === cheat ? "yes" : null,
       climb,
     };
   });
-  return { quick, cases };
+  return { quick, quickAt: Math.floor(Math.random() * (cases.length + 1)), cases };
 }
 
 /** Every trip over the map: one for each win, then the winner's walk home with anything that wasn't on stage. */
@@ -131,19 +152,22 @@ type Props = { t: Dict; rows: Verdict[]; before: Map<string, number>; final: Map
 export function OwlShow({ t, rows, before, final, cast, lang, built, rounds, onDone }: Props) {
   const L = OWL[lang];
   // Decided once, when the curtain goes up. Someone leaving or a refresh doesn't change the programme.
-  const [{ quick, cases, wins, home }] = useState(() => {
+  const [{ quick, quickAt, cases, wins, home }] = useState(() => {
     const p = programme(rows, before, lang);
     return { ...p, ...trips(rows, p.cases, before, final, cast, built, rounds) };
   });
   const steps = useMemo<Step[]>(
     () => [
       { type: "intro" },
-      ...(quick.length ? [{ type: "quick" } as Step] : []),
-      ...cases.flatMap((c, i): Step[] => (c.kind === "yes" ? [{ type: "case", i }, { type: "race", i }] : [{ type: "case", i }])),
+      ...[...cases, null].flatMap((c, i): Step[] => [
+        ...(quick.length && i === quickAt ? [{ type: "quick" } as Step] : []),
+        ...(c ? [{ type: "case", i } as Step] : []),
+        ...(c?.kind === "yes" ? [{ type: "race", i } as Step] : []),
+      ]),
       { type: "outro" },
       { type: "home" },
     ],
-    [quick, cases],
+    [quick, quickAt, cases],
   );
   const [at, setAt] = useState(0);
   const done = useRef(onDone);
@@ -258,6 +282,7 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
       cue(verdict, () => {
         setPhase("verdict");
         sound?.music("off"); // the verdict has the floor to itself
+        if (c.fake === "yes") sound?.scratch();
         if (c.kind === "no") sound?.trapdoor();
         else if (c.kind === "twins") sound?.bump();
         else if (c.tier === 5) sound?.deepCut();
@@ -271,7 +296,9 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
       ids.push(
         cue(VERDICT, () => {
           setPhase("fake");
-          sound?.buzzer();
+          if (c.fake === "no") return sound?.buzzer();
+          sound?.music("off");
+          sound?.fanfare();
         }),
       );
     }
@@ -280,8 +307,8 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
 
   const over = phase === "verdict";
   const color = c.kind === "yes" ? tierColor(c.tier) : c.kind === "twins" ? "#c99a1e" : "#8d2f25";
-  const says = phase === "tease" ? c.tease : phase === "drums" ? L.hold : phase === "fake" ? L.fake : c.fake ? `${L.butWait} ${c.line}` : c.line;
-  const mood: Mood = phase === "tease" ? "talk" : phase === "fake" ? "shame" : !over ? "tense" : c.kind === "yes" ? "cheer" : "shame";
+  const says = phase === "tease" ? c.tease : phase === "drums" ? L.hold : phase === "fake" ? (c.fake === "yes" ? L.fakeYes : L.fake) : c.fake ? `${c.fake === "yes" ? L.oops : L.butWait} ${c.line}` : c.line;
+  const mood: Mood = phase === "tease" ? "talk" : phase === "fake" ? (c.fake === "yes" ? "cheer" : "shame") : !over ? "tense" : c.kind === "yes" ? "cheer" : "shame";
 
   return (
     <Scene mood={mood} says={says}>
@@ -296,7 +323,7 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
         >
           <span className="muted">{c.question}</span>
           <strong style={{ fontSize: c.input.length > 26 ? 38 : c.input.length > 15 ? 52 : 68 }}>“{over && c.kind !== "no" ? c.answer : c.input}”</strong>
-          {phase === "fake" && <Stamp text={L.stampNo} color="#8d2f25" />}
+          {phase === "fake" && <Stamp text={c.fake === "yes" ? L.stampYes : L.stampNo} color={c.fake === "yes" ? "#3f7d3a" : "#8d2f25"} />}
           {over && <Stamp text={c.kind === "yes" ? `+${c.points} km` : c.kind === "twins" ? L.stampTwin : L.stampNo} color={color} />}
           {over && c.kind === "yes" && (
             <span className="owl-sign pop" style={{ animationDelay: "0.15s" }}>
@@ -311,7 +338,7 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
           {/* cut off at the floor, so the animal vanishes into the hole */}
           <div className={over && c.kind === "no" ? "owl-players falling" : "owl-players"}>
             {c.players.map((name, i) => (
-              <Player key={name} name={name} cast={cast} i={i} many={c.players.length} phase={phase} kind={c.kind} />
+              <Player key={name} name={name} cast={cast} i={i} many={c.players.length} phase={phase} kind={c.kind} glad={phase === "fake" && c.fake === "yes"} />
             ))}
           </div>
           {over && c.kind === "yes" && <Confetti count={c.tier === 5 ? 70 : 36} spread={c.tier === 5 ? 1000 : 640} />}
@@ -330,15 +357,15 @@ const JUMP: Move = { dur: 0.55, times: 5, ease: "cubic-bezier(0.3, 0, 0.6, 1)", 
 const FALL: Move = { dur: 1.25, frames: [{ transform: "none" }, { transform: "translateY(-16px)", offset: 0.3 }, { transform: "translateY(-16px)", offset: 0.52, easing: "ease-in" }, { transform: "translateY(520px) rotate(80deg)" }] };
 const DROOP: Move = { dur: 0.6, ease: "ease-out", frames: [{ transform: "none" }, { transform: "translateY(18px) scale(1.06, 0.84)" }] };
 
-function Player({ name, cast, i, many, phase, kind }: { name: string; cast: Cast; i: number; many: number; phase: string; kind: Kind }) {
+function Player({ name, cast, i, many, phase, kind, glad }: { name: string; cast: Cast; i: number; many: number; phase: string; kind: Kind; glad: boolean }) {
   const p = cast.get(name);
   const over = phase === "verdict";
-  const act = over ? (kind === "yes" ? JUMP : kind === "no" ? FALL : DROOP) : phase === "tease" ? null : TREMBLE;
+  const act = over ? (kind === "yes" ? JUMP : kind === "no" ? FALL : DROOP) : phase === "tease" ? null : glad ? JUMP : TREMBLE;
   return (
     <Fx className="owl-player" moves={[{ ...WALK, at: i * 0.15 }]}>
       <Fx key={over ? "over" : phase} moves={[act]}>
         {p && <Critter kind={p.critter} color={p.color} size={many > 2 ? 150 : many > 1 ? 185 : 255} />}
-        {(phase === "drums" || phase === "fake") && <Drops />}
+        {(phase === "drums" || (phase === "fake" && !glad)) && <Drops />}
         {over && kind === "twins" && <Drops tears />}
       </Fx>
       <span className="display owl-name">{name}</span>

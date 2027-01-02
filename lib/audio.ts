@@ -509,6 +509,14 @@ class Sound {
     for (const n of [43, 44]) this.tone(hz(n), t, 0.3, "sawtooth", 0.18, this.sfxBus, 900);
   }
 
+  /** A needle dragged off a record. */
+  scratch() {
+    const t = this.now();
+    this.slide(1400, 260, t, 0.16, 0.3);
+    this.slide(300, 1100, t + 0.13, 0.12, 0.22);
+    this.noiseHit(t, 0.28, 0.4, "bandpass", 2400, this.sfxBus);
+  }
+
   /** The host clears its throat. */
   hoot() {
     const t = this.now();

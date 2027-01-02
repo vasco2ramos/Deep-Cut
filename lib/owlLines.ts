@@ -8,6 +8,8 @@ type Lines = {
   hold: string;
   fake: string;
   butWait: string;
+  fakeYes: string;
+  oops: string;
   yes: string[];
   deep: string[];
   no: string[];
@@ -37,6 +39,8 @@ export const OWL: Record<Lang, Lines> = {
     hold: "The verdict is…",
     fake: "It's a no. I'm so sorry, it's…",
     butWait: "…WAIT. It's a YES!",
+    fakeYes: "YES! It counts! Congratulations! Oh, I'm so…",
+    oops: "…hang on. Wrong page. It's a NO.",
     yes: ["It's REAL! Pay the animal!", "Correct! I had to look it up. Twice.", "Yes! Who IS this creature?", "It counts! Apologise to {name}, everyone.", "Oh, that's good. That's very good."],
     deep: ["A DEEP CUT! Nobody knows this! NOBODY!", "Hoot! A deep cut! I've got feathers standing up!"],
     no: [
@@ -49,7 +53,7 @@ export const OWL: Record<Lang, Lines> = {
       "We asked the whole forest. The forest laughed.",
     ],
     twins: "It's right! But you BOTH said it. So nobody gets anything.",
-    quick: "First, the quick ones. No. No. And no.",
+    quick: "Time for the quick ones. No. No. And no.",
     outro: "That's the show! Off to Grandma's!",
     stampYes: "It counts!",
     stampNo: "Nope!",
@@ -72,6 +76,8 @@ export const OWL: Record<Lang, Lines> = {
     hold: "O veredito é…",
     fake: "É um não. Lamento imenso, é…",
     butWait: "…ESPERA. É um SIM!",
+    fakeYes: "SIM! Conta! Muitos parabéns! Ai, estou tão…",
+    oops: "…esperem. Página errada. É um NÃO.",
     yes: ["EXISTE! Paguem ao animal!", "Certo! Tive de ir ver. Duas vezes.", "Sim! Mas quem É esta criatura?", "Conta! Peçam desculpa a {name}, todos.", "Ai, que boa. Que boa resposta."],
     deep: ["UM DEEP CUT! Ninguém sabe isto! NINGUÉM!", "Uh-uh! Um deep cut! Até fiquei com as penas em pé!"],
     no: [
@@ -84,7 +90,7 @@ export const OWL: Record<Lang, Lines> = {
       "Perguntámos à floresta toda. A floresta riu-se.",
     ],
     twins: "Está certo! Mas disseram OS DOIS o mesmo. Ninguém leva nada.",
-    quick: "Primeiro, as rápidas. Não. Não. E não.",
+    quick: "Agora, as rápidas. Não. Não. E não.",
     outro: "E é tudo! Vamos para casa da avó!",
     stampYes: "Conta!",
     stampNo: "Nem pensar!",
@@ -107,6 +113,8 @@ export const OWL: Record<Lang, Lines> = {
     hold: "Il verdetto è…",
     fake: "È un no. Mi dispiace tanto, è…",
     butWait: "…ASPETTA. È un SÌ!",
+    fakeYes: "SÌ! Vale! Complimenti! Oh, sono così…",
+    oops: "…un momento. Pagina sbagliata. È un NO.",
     yes: ["ESISTE! Pagate l'animale!", "Giusto! Ho dovuto controllare. Due volte.", "Sì! Ma chi È questa creatura?", "Vale! Chiedete scusa a {name}, tutti.", "Oh, questa è bella. Molto bella."],
     deep: ["UN DEEP CUT! Non lo sa nessuno! NESSUNO!", "Uh-uh! Un deep cut! Mi si sono drizzate le piume!"],
     no: [
@@ -119,7 +127,7 @@ export const OWL: Record<Lang, Lines> = {
       "Abbiamo chiesto a tutto il bosco. Il bosco ha riso.",
     ],
     twins: "È giusta! Ma l'avete detta IN DUE. Quindi niente a nessuno.",
-    quick: "Prima quelle veloci. No. No. E no.",
+    quick: "E ora quelle veloci. No. No. E no.",
     outro: "È tutto! Si va dalla nonna!",
     stampYes: "Vale!",
     stampNo: "Ma va'!",
