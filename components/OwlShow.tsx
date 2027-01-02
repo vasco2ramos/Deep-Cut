@@ -150,11 +150,19 @@ export function OwlShow({ t, rows, before, final, cast, lang, built, rounds, onD
   done.current = onDone;
   const step = steps[at];
 
-  // The show has its own sound; the band comes back for the podium.
+  // The show has its own band. A case changes the music itself, as the verdict comes closer.
   useEffect(() => {
+    if (step.type === "case") return;
+    if (step.type === "race") return sound?.music("chase");
+    if (step.type === "home") return sound?.music("home"); // the map plays the last chord at the door
+    if (step.type !== "intro") return sound?.music("cabaret");
     sound?.music("off");
-    return () => sound?.music("reveal");
-  }, []);
+    sound?.overture();
+    const id = setTimeout(() => sound?.music("cabaret"), 1750);
+    return () => clearTimeout(id);
+  }, [step]);
+  // The usual band comes back for the podium.
+  useEffect(() => () => sound?.music("reveal"), []);
 
   useEffect(() => {
     const secs = () => {
@@ -239,20 +247,26 @@ function CaseScene({ c, cast, lang }: { c: Case; cast: Cast; lang: Lang }) {
 
   useEffect(() => {
     const cue = (secs: number, fn: () => void) => setTimeout(fn, secs * 1000);
+    sound?.music("cabaret");
     const ids = [
       cue(0.05, () => sound?.whoosh()),
       cue(DRUMS, () => {
         setPhase("drums");
+        sound?.music("hush");
         sound?.drumroll(VERDICT - DRUMS);
       }),
       cue(verdict, () => {
         setPhase("verdict");
+        sound?.music("off"); // the verdict has the floor to itself
         if (c.kind === "no") sound?.trapdoor();
         else if (c.kind === "twins") sound?.bump();
         else if (c.tier === 5) sound?.deepCut();
         else sound?.fanfare();
       }),
     ];
+    // The band picks it up again: off on the chase, or back to the cabaret. After a fall it lets the trombone finish.
+    if (c.kind === "yes") ids.push(cue(verdict + (c.tier === 5 ? 1.7 : 1.2), () => sound?.music("chase")));
+    if (c.kind === "twins") ids.push(cue(verdict + 0.9, () => sound?.music("cabaret")));
     if (c.fake) {
       ids.push(
         cue(VERDICT, () => {

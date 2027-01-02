@@ -72,7 +72,7 @@ function Host() {
         </div>
         <span className="small muted">{t.rounds}</span>
         <div className="langs">
-          {[5, 7, 10].map((n) => (
+          {[7, 10, 15].map((n) => (
             <button key={n} aria-pressed={n === rounds} onClick={() => setRounds(n)}>{n}</button>
           ))}
         </div>
@@ -428,8 +428,12 @@ function Homecoming({ t, rows, cast, built, rounds, onDone }: { t: Dict; rows: P
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
+    sound?.music("home");
     const id = setTimeout(() => done.current(), (data.trip.end + 1.4) * 1000);
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+      sound?.music("reveal");
+    };
   }, [data]);
   return <Race data={data} t={t} before={t.finalScores} after={data.trip.winners.length ? t.madeItHome(data.trip.winners.join(" & ")) : t.finalScores} />;
 }

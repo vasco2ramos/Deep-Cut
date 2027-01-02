@@ -18,7 +18,7 @@ export function Race({ data: { all, goal, past, trip }, t, before, after }: { da
   const home = trip.winners.length > 0;
   useEffect(() => {
     if (!arrived || !home) return;
-    sound?.fanfare();
+    sound?.curtain();
     setBurst((n) => n + 1);
   }, [arrived, home]);
   return (

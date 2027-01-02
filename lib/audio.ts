@@ -6,7 +6,9 @@
  * user gesture, so call `sound.unlock()` from a click handler first.
  */
 
-type Mode = "off" | "lobby" | "round" | "reveal";
+type Mode = "off" | "lobby" | "round" | "reveal" | Show;
+/** The owl's show: cabaret while it talks · hush before a verdict · chase over the map · home for the winner's walk */
+type Show = "cabaret" | "hush" | "chase" | "home";
 
 const BPM = 104;
 const BEAT = 60 / BPM;
@@ -25,6 +27,47 @@ const MELODY: (number | null)[] = [
   76, null, 73, null, 69, null, 71, 73, null, null, 76, null, 78, null, 76, null,
 ];
 
+// ---------- the owl's show: four tunes of their own ----------
+
+/** How long a step lasts, how many make a bar, and how many bars before it starts over. */
+const TUNES: Record<Show, { step: number; bar: number; bars: number }> = {
+  cabaret: { step: 60 / 138 / 3, bar: 12, bars: 16 }, // three to the beat, so it swings
+  hush: { step: 60 / 126 / 2, bar: 8, bars: 4 },
+  chase: { step: 60 / 152 / 4, bar: 8, bars: 16 },
+  home: { step: 60 / 112 / 4, bar: 16, bars: 8 },
+};
+
+// Cabaret, in D minor: a sneaking bass, finger snaps and a clarinet that a muted trumpet answers.
+const SNEAK = [
+  [38, 41, 45, 44], [38, 45, 47, 48], [43, 46, 50, 48], [45, 43, 40, 37],
+  [38, 41, 45, 50], [46, 50, 53, 50], [45, 49, 52, 49], [38, 45, 38, 37],
+];
+const SMOKE = [[65, 69, 71], [65, 69, 72], [65, 70, 74], [64, 67, 73], [65, 69, 71], [65, 68, 74], [64, 67, 73], [65, 69, 74]];
+// [step in the eight bars, note, length in steps]
+const CLARINET = [
+  [0, 74, 2], [2, 73, 1], [3, 74, 3], [8, 77, 1], [9, 76, 3], [12, 74, 5], [20, 69, 1], [21, 72, 2], [23, 71, 1],
+  [24, 70, 5], [32, 74, 1], [33, 79, 3], [36, 76, 2], [38, 73, 1], [39, 69, 6],
+  [48, 74, 2], [50, 73, 1], [51, 74, 2], [53, 77, 1], [54, 81, 5], [60, 80, 2], [62, 77, 1], [63, 74, 5],
+  [72, 76, 2], [74, 73, 1], [75, 76, 2], [77, 79, 1], [78, 76, 3], [84, 74, 8],
+];
+const TRUMPET = [[6, 69, 1], [8, 72, 1], [9, 69, 2], [18, 72, 1], [20, 74, 3], [30, 74, 1], [32, 70, 1], [33, 74, 2], [42, 73, 1], [44, 76, 3], [54, 74, 1], [56, 77, 1], [57, 74, 2], [66, 80, 2], [69, 77, 2], [78, 73, 1], [80, 76, 1], [81, 79, 3], [87, 74, 1], [89, 74, 1], [90, 74, 3]];
+
+// Chase, in D major: oom-pah and a xylophone that never stops for breath.
+const RUN_BASS = [[38, 45], [38, 45], [40, 45], [37, 45], [43, 38], [38, 45], [45, 40], [38, 45]];
+const RUN_CHORDS = [[62, 66, 69], [62, 66, 69], [61, 64, 67], [61, 64, 67], [59, 62, 67], [62, 66, 69], [61, 64, 67], [62, 66, 69]];
+const XYLOPHONE = [
+  74, 0, 78, 74, 81, 0, 78, 0, 79, 78, 76, 78, 74, 0, 69, 0, 73, 0, 76, 73, 79, 0, 76, 0, 78, 76, 74, 76, 73, 0, 69, 0,
+  71, 0, 74, 71, 79, 0, 74, 0, 78, 79, 81, 78, 74, 0, 78, 0, 76, 78, 79, 76, 73, 74, 76, 73, 74, 0, 81, 0, 86, 0, 0, 0,
+];
+
+// Home: the game's own four chords as a march, with church bells.
+const BELLS: (number | null)[] = [
+  74, null, null, null, 78, null, null, 76, 74, null, null, null, 81, null, null, null,
+  76, null, null, null, 73, null, null, 76, 81, null, null, null, 79, null, 76, null,
+  78, null, null, null, 74, null, null, 78, 83, null, null, null, 81, null, 78, null,
+  79, null, null, 78, 76, null, 74, null, 76, null, null, null, 81, null, null, null,
+];
+
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 class Sound {
@@ -36,6 +79,8 @@ class Sound {
   private mode: Mode = "off";
   private step = 0;
   private nextTime = 0;
+  /** Where each tune was left, so the cabaret carries on after an interruption instead of starting over. */
+  private left: Partial<Record<Show, number>> = {};
   private timer: ReturnType<typeof setInterval> | null = null;
   muted = false;
 
@@ -76,6 +121,10 @@ class Sound {
     return !!this.ctx;
   }
 
+  private get tune() {
+    return this.mode in TUNES ? TUNES[this.mode as Show] : null;
+  }
+
   private startLoop() {
     if (!this.ctx || this.timer || this.mode === "off") return;
     this.nextTime = this.ctx.currentTime + 0.05;
@@ -95,7 +144,17 @@ class Sound {
   /** lobby: chill groove · round: full band, faster hats · reveal: bass and drums only · off: silence */
   music(mode: Mode) {
     if (mode === this.mode) return;
+    const was = this.tune;
+    if (was) this.left[this.mode as Show] = (Math.ceil(this.step / was.bar) % was.bars) * was.bar;
     this.mode = mode;
+    const now = this.tune;
+    // A new tune comes in at once, on the first beat of a bar.
+    if (now || was) {
+      this.step = now && mode === "cabaret" ? (this.left.cabaret ?? 0) : 0;
+      if (this.ctx) this.nextTime = this.ctx.currentTime + 0.03;
+      // The show plays a little louder than the game.
+      if (this.ctx && this.musicBus && mode !== "off") this.musicBus.gain.setTargetAtTime(now && mode !== "home" ? 0.44 : now ? 0.36 : 0.32, this.ctx.currentTime, 0.02);
+    }
     if (mode === "off") {
       if (this.timer) clearInterval(this.timer);
       this.timer = null;
@@ -110,9 +169,11 @@ class Sound {
     // Background tabs pause timers. Skip what was missed instead of playing it all at once.
     if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.02;
     while (this.nextTime < ctx.currentTime + 0.15) {
-      this.playStep(this.step, this.nextTime);
-      this.step = (this.step + 1) % 128;
-      this.nextTime += STEP;
+      const tune = this.tune;
+      if (tune) this[this.mode as Show](this.step, this.nextTime);
+      else this.playStep(this.step, this.nextTime);
+      this.step = (this.step + 1) % (tune ? tune.bar * tune.bars : 128);
+      this.nextTime += tune?.step ?? STEP;
     }
   }
 
@@ -136,6 +197,70 @@ class Sound {
       const n = MELODY[step % 32];
       if (n) this.tone(hz(n), t, STEP * 1.6, "square", 0.05, this.musicBus, 2600);
     }
+  }
+
+  private cabaret(step: number, t: number) {
+    const { step: len, bar } = TUNES.cabaret;
+    const s = step % bar, b = Math.floor(step / bar), at = step % (bar * 8);
+    const bus = this.musicBus;
+    if (s % 3 === 0) this.tone(hz(SNEAK[b % 8][s / 3]), t, len * 2.6, "triangle", 0.5, bus);
+    // ride cymbal: ding, ding-a-ding; brushes and a snap on two and four
+    if (s % 3 === 0 || s === 5 || s === 11) this.noiseHit(t, 0.07, s % 3 ? 0.05 : 0.08, "highpass", 8000, bus);
+    if (s === 3 || s === 9) {
+      this.noiseHit(t, 0.05, 0.5, "bandpass", 2600, bus);
+      this.noiseHit(t, 0.16, 0.12, "bandpass", 1400, bus);
+    }
+    if (s === 0) this.kick(t, 0.35);
+    // the band pushes the beat, and only answers every other bar
+    if (s === 5 || (b % 2 === 1 && s === 11)) for (const n of SMOKE[b % 8]) this.tone(hz(n), t, len * 1.6, "sawtooth", 0.07, bus, 1500);
+    const lead = b < 8 ? CLARINET : TRUMPET;
+    for (const [when, n, long] of lead) if (when === at) this.tone(hz(n), t, long * len * 0.95, b < 8 ? "square" : "sawtooth", b < 8 ? 0.11 : 0.12, bus, b < 8 ? 1700 : 1300);
+  }
+
+  /** Under the drumroll: a heartbeat, and strings creeping up by semitones. */
+  private hush(step: number, t: number) {
+    const { step: len } = TUNES.hush;
+    const bus = this.musicBus;
+    if (step % 4 === 0) this.kick(t, 0.6);
+    if (step % 4 === 1) this.kick(t, 0.35);
+    for (const n of [62, 68]) this.tone(hz(n + step), t, len * 0.9, "sawtooth", 0.05 + step * 0.002, bus, 1400);
+    if (step % 2) this.noiseHit(t, 0.03, 0.12, "highpass", 6000, bus);
+  }
+
+  private chase(step: number, t: number) {
+    const { step: len, bar } = TUNES.chase;
+    const s = step % bar, b = Math.floor(step / bar) % 8;
+    const bus = this.musicBus;
+    if (s === 0 || s === 4) this.tone(hz(RUN_BASS[b][s / 4]), t, len * 1.8, "triangle", 0.55, bus);
+    if (s === 2 || s === 6) {
+      for (const n of RUN_CHORDS[b]) this.tone(hz(n), t, len * 1.1, "sawtooth", 0.06, bus, 1700);
+      this.snare(t, 0.13);
+    }
+    if (s === 0) this.kick(t, 0.6);
+    this.hat(t, s % 2 ? 0.02 : 0.045); // hooves
+    const n = XYLOPHONE[step % 64];
+    if (!n) return;
+    // second time round, an octave of piccolo on top
+    this.tone(hz(n), t, 0.11, "triangle", 0.26, bus);
+    if (step >= 64) this.tone(hz(n + 12), t, 0.07, "square", 0.03, bus, 5000);
+  }
+
+  private home(step: number, t: number) {
+    const { step: len, bar } = TUNES.home;
+    const s = step % bar, b = Math.floor(step / bar) % 4;
+    const bus = this.musicBus;
+    if (s % 8 === 0) {
+      this.kick(t, 0.6);
+      this.tone(hz(BASS[b]), t, len * 6, "triangle", 0.45, bus);
+    }
+    if (s === 4 || s === 12) this.snare(t, 0.2);
+    if (s === 14 || s === 15 || s === 7) this.snare(t, 0.07);
+    if (s === 0 || s === 6 || s === 12) for (const n of CHORDS[b]) this.tone(hz(n), t, len * (s === 12 ? 3.5 : 5), "sawtooth", 0.07, bus, 1500);
+    const n = BELLS[step % 64];
+    if (!n) return;
+    this.tone(hz(n), t, 0.9, "sine", 0.24, bus);
+    this.tone(hz(n + 12), t, 0.5, "sine", 0.09, bus);
+    this.tone(hz(n + 19), t, 0.25, "sine", 0.05, bus);
   }
 
   private tone(freq: number, t: number, dur: number, type: OscillatorType, vol: number, bus: GainNode | null, cutoff?: number) {
@@ -180,14 +305,14 @@ class Sound {
     src.stop(t + dur + 0.02);
   }
 
-  private kick(t: number) {
+  private kick(t: number, vol = 0.7) {
     const ctx = this.ctx;
     if (!ctx || !this.musicBus) return;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.frequency.setValueAtTime(140, t);
     o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    g.gain.setValueAtTime(0.7, t);
+    g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     o.connect(g);
     g.connect(this.musicBus);
@@ -297,6 +422,42 @@ class Sound {
   }
 
   // ---------- the owl's show ----------
+
+  /** The curtain goes up: a cymbal swells and the band lands on one big chord. */
+  overture() {
+    const ctx = this.ctx;
+    if (!ctx || !this.noise || !this.sfxBus) return;
+    const t = this.now();
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noise;
+    f.type = "highpass";
+    f.frequency.value = 3500;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.28, t + 0.95);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+    src.connect(f).connect(g).connect(this.sfxBus);
+    src.loop = true;
+    src.start(t);
+    src.stop(t + 1.95);
+    [57, 61, 64, 67, 69, 73].forEach((n, i) => this.tone(hz(n), t + 0.35 + i * 0.1, 0.12, "sawtooth", 0.07, this.sfxBus, 2200));
+    for (const n of [50, 62, 65, 69, 74]) this.tone(hz(n), t + 0.97, 0.75, "sawtooth", 0.08, this.sfxBus, 2400);
+    this.tone(hz(38), t + 0.97, 0.7, "triangle", 0.45, this.sfxBus);
+  }
+
+  /** The winner is through the door: the last two chords of the night. */
+  curtain() {
+    this.music("off");
+    const t = this.now();
+    const chord = (at: number, notes: number[], dur: number) => notes.forEach((n) => this.tone(hz(n), t + at, dur, "sawtooth", 0.08, this.sfxBus, 2600));
+    chord(0, [57, 61, 64, 69, 73], 0.22);
+    chord(0.27, [57, 61, 64, 67, 73], 0.22);
+    chord(0.54, [50, 62, 66, 69, 74, 78], 2.2);
+    this.tone(hz(38), t + 0.54, 1.9, "triangle", 0.5, this.sfxBus);
+    this.noiseHit(t + 0.54, 1.2, 0.25, "highpass", 4000, this.sfxBus);
+    [86, 90, 93, 98].forEach((n, i) => this.tone(hz(n), t + 0.6 + i * 0.07, 0.5, "sine", 0.12, this.sfxBus));
+    // applause until the curtain is shut
+    for (let x = 0.7; x < 2.9; x += 0.03) this.noiseHit(t + x + Math.random() * 0.03, 0.05, 0.16 * (1 - x / 3.4) * (0.5 + Math.random()), "bandpass", 1100 + Math.random() * 1400, this.sfxBus);
+  }
 
   /** A drumroll that grows for `dur` seconds, with a cymbal at the end. */
   drumroll(dur: number) {
