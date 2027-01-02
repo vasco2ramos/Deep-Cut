@@ -197,6 +197,28 @@ begin
   perform public.dc_room_submit(v_code, q, 'y');
   perform pg_temp.check((public.dc_room_reveal(v_code, secret)->'round'->>'revealed')::boolean, 'the round ends without waiting for a removed player');
 
+  -- No repeats and no look-alikes: one question per pool in a game, and a rematch brings new ones
+  room := public.dc_room_create('en', 5);
+  v_code := room->>'code'; secret := (room->>'host_secret')::uuid;
+  perform public.dc_room_join(v_code, p, 'Ana', 'pt');
+  for i in 1..5 loop
+    perform public.dc_room_start_round(v_code, secret);
+    perform public.dc_room_end_round(v_code, secret);
+  end loop;
+  perform pg_temp.check((select count(distinct public.dc_pool(d.kind, d.param)) = 5 from public.room_rounds x
+    join public.rooms o on o.id = x.room_id join public.prompts pr on pr.id = x.prompt_id join public.prompt_defs d on d.slug = pr.slug
+    where o.host_secret = secret), 'five rounds, five different kinds of answer');
+  if (select status from public.rooms where code = v_code) <> 'finished' then perform public.dc_room_start_round(v_code, secret); end if;
+  perform public.dc_room_rematch(v_code, secret);
+  perform public.dc_room_join(v_code, q, 'Bruno', 'it');
+  perform public.dc_room_leave(v_code, p); -- the newcomer has seen nothing, the room has
+  for i in 1..3 loop
+    perform public.dc_room_start_round(v_code, secret);
+    perform public.dc_room_end_round(v_code, secret);
+  end loop;
+  perform pg_temp.check((select count(*) = 8 and count(distinct x.prompt_id) = 8 from public.room_rounds x
+    join public.rooms o on o.id = x.room_id where o.host_secret = secret), 'a rematch never repeats a question');
+
   -- The referee, with verdicts written by hand (the AI call itself isn't tested here)
   room := public.dc_room_create('en', 1);
   v_code := room->>'code'; secret := (room->>'host_secret')::uuid;
